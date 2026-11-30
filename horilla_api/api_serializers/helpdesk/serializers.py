@@ -2,6 +2,7 @@
 horilla_api/api_serializers/helpdesk/serializers.py
 """
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from base.models import Tags
@@ -45,12 +46,42 @@ class FAQSerializer(serializers.ModelSerializer):
 
 
 class DepartmentManagerSerializer(serializers.ModelSerializer):
-    manager = serializers.SerializerMethodField()
-    department = serializers.SerializerMethodField()
+    """
+    Writes take plain ``manager`` and ``department`` ids; reads return both as
+    small objects (see ``to_representation``).
+
+    These two used to be SerializerMethodFields, which are read-only, so a POST
+    or PUT validated with neither value and could not set them.
+    """
 
     class Meta:
         model = DepartmentManager
         fields = "__all__"
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        # The web form's rule (DepartmentManager.clean): the manager must work
+        # in the department they manage. DRF does not call model.clean().
+        manager = attrs.get("manager", getattr(self.instance, "manager", None))
+        department = attrs.get(
+            "department", getattr(self.instance, "department", None)
+        )
+        if manager and department and manager.get_department() != department:
+            raise serializers.ValidationError(
+                {
+                    "manager": [
+                        _("This employee is not from %(department)s.")
+                        % {"department": department}
+                    ]
+                }
+            )
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["manager"] = self.get_manager(instance)
+        data["department"] = self.get_department(instance)
+        return data
 
     def get_manager(self, obj):
         if obj.manager:
