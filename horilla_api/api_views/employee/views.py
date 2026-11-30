@@ -344,6 +344,15 @@ class EmployeeListAPIView(APIView):
                 | Q(employee_last_name__icontains=search)
             )
 
+        # Optional ?is_active=true|false. Without it the list keeps returning
+        # active and archived people together, as it always has. It narrows
+        # only the rows the caller could already see.
+        is_active = (request.query_params.get("is_active") or "").lower()
+        if is_active in ("true", "false"):
+            employees_queryset = employees_queryset.filter(
+                is_active=is_active == "true"
+            )
+
         # Paginate
         paginator = HorillaPageNumberPagination()
         page = paginator.paginate_queryset(employees_queryset, request)

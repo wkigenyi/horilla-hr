@@ -66,6 +66,9 @@ class EmployeeListSerializer(serializers.ModelSerializer):
     employee_bank_details_id = serializers.CharField(
         source="employee_bank_details.id", read_only=True
     )
+    # The list includes archived people (an archived employee can still be
+    # someone's reporting manager), so each row says which it is.
+    is_active = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Employee
@@ -88,6 +91,7 @@ class EmployeeListSerializer(serializers.ModelSerializer):
             "date_joining",
             "employee_work_info_id",
             "employee_bank_details_id",
+            "is_active",
         ]
 
     def to_representation(self, instance):
