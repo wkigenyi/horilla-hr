@@ -536,10 +536,28 @@ class EmployeeWorkInformationAPIView(APIView):
                 return Response(serializer.data, status=200)
             return Response({"message": _("No permission")}, status=400)
 
-        queryset = permission_based_queryset(
-            request.user,
-            "employee.view_employeeworkinformation",
-            EmployeeWorkInformation.objects.all(),
+        # Ordered before paging: without it PostgreSQL may return the rows in a
+        # different order for each page, so a client walking every page saw
+        # some people twice and never saw others.
+        # The row's *_name fields read these relations, so load them with the
+        # row rather than one query per row and relation.
+        queryset = (
+            permission_based_queryset(
+                request.user,
+                "employee.view_employeeworkinformation",
+                EmployeeWorkInformation.objects.all(),
+            )
+            .select_related(
+                "job_position_id",
+                "department_id",
+                "shift_id",
+                "employee_type_id",
+                "reporting_manager_id",
+                "work_type_id",
+                "company_id",
+            )
+            .prefetch_related("tags")
+            .order_by("pk")
         )
         paginator = HorillaPageNumberPagination()
         page = paginator.paginate_queryset(queryset, request)
