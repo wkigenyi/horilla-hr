@@ -83,10 +83,17 @@ def object_delete(cls, pk):
 
 class EmployeeTypeAPIView(APIView):
     """
-    Retrieves employee types.
+    Manage employee types.
 
     Methods:
         get(request, pk=None): Returns a single employee type if pk is provided, otherwise returns all employee types.
+        post(request): Creates an employee type.
+        put(request, pk): Updates the employee type identified by `pk`.
+        delete(request, pk): Deletes the employee type identified by `pk`.
+
+    Writes are gated on the model's own permissions, the way the other setup
+    views (job positions, departments) gate theirs. EmployeeType lives in the
+    base app, so the codenames are ``base.*_employeetype``.
     """
 
     permission_classes = [IsAuthenticated]
@@ -99,6 +106,33 @@ class EmployeeTypeAPIView(APIView):
         employee_type = EmployeeType.objects.all()
         serializer = EmployeeTypeSerializer(employee_type, many=True)
         return Response(serializer.data, status=200)
+
+    @method_decorator(permission_required("base.add_employeetype"))
+    def post(self, request):
+        serializer = EmployeeTypeSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=201)
+        return Response(serializer.errors, status=400)
+
+    @method_decorator(permission_required("base.change_employeetype"))
+    def put(self, request, pk):
+        employee_type = object_check(EmployeeType, pk)
+        if employee_type is None:
+            return Response({"error": _("Employee type not found")}, status=404)
+        serializer = EmployeeTypeSerializer(employee_type, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=200)
+        return Response(serializer.errors, status=400)
+
+    @method_decorator(permission_required("base.delete_employeetype"))
+    def delete(self, request, pk):
+        employee_type = object_check(EmployeeType, pk)
+        if employee_type is None:
+            return Response({"error": _("Employee type not found")}, status=404)
+        response, status_code = object_delete(EmployeeType, pk)
+        return Response(response, status=status_code)
 
 
 class EmployeeAPIView(APIView):
