@@ -20,7 +20,15 @@ from ...api_methods.employee.methods import get_next_badge_id
 class ActiontypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Actiontype
-        fields = ["id", "title", "action_type"]
+        fields = ["id", "title", "action_type", "block_option"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        kind = attrs.get("action_type") or getattr(self.instance, "action_type", None)
+        # A warning never blocks sign-in; the web form clears it the same way.
+        if kind == "warning":
+            attrs["block_option"] = False
+        return attrs
 
 
 class EmployeeListSerializer(serializers.ModelSerializer):
@@ -298,6 +306,34 @@ class DisciplinaryActionSerializer(serializers.ModelSerializer):
     class Meta:
         model = DisciplinaryAction
         fields = "__all__"
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        action = attrs.get("action") or getattr(self.instance, "action", None)
+        start_date = attrs.get(
+            "start_date", getattr(self.instance, "start_date", None)
+        )
+        # Suspensions and dismissals run from a start date; the sign-in
+        # scheduler cannot place one without it.
+        if action and action.action_type != "warning" and not start_date:
+            raise serializers.ValidationError(
+                {"start_date": _("Choose the date this action starts.")}
+            )
+        if action and action.action_type == "suspension":
+            unit = attrs.get("unit_in", getattr(self.instance, "unit_in", "days"))
+            if unit == "hours":
+                hours = attrs.get("hours", getattr(self.instance, "hours", None))
+                if not hours or hours == "00:00":
+                    raise serializers.ValidationError(
+                        {"hours": _("Enter how long the suspension lasts.")}
+                    )
+            else:
+                days = attrs.get("days", getattr(self.instance, "days", None))
+                if not days or days < 1:
+                    raise serializers.ValidationError(
+                        {"days": _("Enter at least one day.")}
+                    )
+        return attrs
 
 
 class PolicySerializer(serializers.ModelSerializer):

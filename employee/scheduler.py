@@ -32,7 +32,7 @@ def block_unblock_disciplinary():
     )
 
     for dis in dis_actions:
-        if not dis.action.block_option:
+        if not dis.action.block_option or dis.start_date is None:
             continue
 
         employees = dis.employee_id.exclude(employee_user_id__isnull=True)
@@ -42,8 +42,12 @@ def block_unblock_disciplinary():
 
         if dis.action.action_type == "suspension":
             active = None
+            # Only the unit the action was given counts: `hours` defaults to
+            # "00:00", which is truthy, so checking it alone made every
+            # day-based suspension skip all days but the first and never lift.
+            by_hours = dis.unit_in == "hours"
 
-            if dis.days:
+            if not by_hours and dis.days:
                 start_date = dis.start_date
                 end_date = start_date + timedelta(days=dis.days)
                 if today >= end_date:
@@ -51,7 +55,7 @@ def block_unblock_disciplinary():
                 elif today >= start_date:
                     active = False
 
-            if dis.hours:
+            if by_hours and dis.hours:
                 if today != dis.start_date:
                     continue
                 hour_str = dis.hours + ":00"
@@ -88,7 +92,7 @@ def block_unblock_disciplinary():
                         user.is_active = active
                         user.save()
 
-            if dis.days and active is not None:
+            if not by_hours and dis.days and active is not None:
                 HorillaUser.objects.filter(id__in=user_ids).update(is_active=active)
 
         elif dis.action.action_type == "dismissal":
