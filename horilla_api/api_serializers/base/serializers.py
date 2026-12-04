@@ -41,9 +41,35 @@ class JobPositionSerializer(serializers.ModelSerializer):
 
 
 class JobRoleSerializer(serializers.ModelSerializer):
+    # The model allows null, which made the name optional here, so the API
+    # saved unnamed roles that show as "None - <position>". The web form
+    # requires it (blank=False); so does the API now. Spaces are trimmed.
+    job_role = serializers.CharField(max_length=255, label=_("Job Role"))
+
     class Meta:
         model = JobRole
         fields = "__all__"
+        # The name check below replaces the unique_together validator, so a
+        # clash is reported on the name, regardless of letter case.
+        validators = []
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        position = attrs.get("job_position_id") or getattr(
+            self.instance, "job_position_id", None
+        )
+        name = attrs.get("job_role") or getattr(self.instance, "job_role", None)
+        if position and name:
+            clash = JobRole.objects.entire().filter(
+                job_position_id=position, job_role__iexact=name
+            )
+            if self.instance is not None:
+                clash = clash.exclude(pk=self.instance.pk)
+            if clash.exists():
+                raise serializers.ValidationError(
+                    {"job_role": _("This job position already has a role with this name.")}
+                )
+        return attrs
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
