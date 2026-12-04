@@ -183,6 +183,9 @@ class TaskSerializer(serializers.ModelSerializer):
         required=False,
     )
     pay_allocations = serializers.SerializerMethodField()
+    # A pay adjustment some participant's share was posted in, or None. The
+    # UI reads it as "included in payroll".
+    payroll_adjustment = serializers.SerializerMethodField()
     # Writable so a backdated completion lands in the pay period the work
     # was actually done in. The model field is editable=False for the
     # classic forms, so it has to be declared here.
@@ -196,7 +199,6 @@ class TaskSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "task_managers": {"read_only": True},
             "task_members": {"read_only": True},
-            "payroll_adjustment": {"read_only": True},
         }
 
     def get_project(self, obj):
@@ -247,9 +249,15 @@ class TaskSerializer(serializers.ModelSerializer):
                 "employee_id": row.employee_id,
                 "employee_name": row.employee.get_full_name(),
                 "amount": row.amount,
+                "payroll_adjustment": row.payroll_adjustment_id,
             }
             for row in obj.pay_allocations.select_related("employee").all()
         ]
+
+    def get_payroll_adjustment(self, obj):
+        return _posted_allocations(obj).values_list(
+            "payroll_adjustment_id", flat=True
+        ).first()
 
     def validate(self, attrs):
         project = attrs.get("project", getattr(self.instance, "project", None))
@@ -269,7 +277,7 @@ class TaskSerializer(serializers.ModelSerializer):
         if (
             "completed_at" in attrs
             and self.instance is not None
-            and self.instance.payroll_adjustment_id
+            and _posted_allocations(self.instance).exists()
             and attrs["completed_at"] != self.instance.completed_at
         ):
             raise serializers.ValidationError(
@@ -298,6 +306,8 @@ class TaskSerializer(serializers.ModelSerializer):
             attrs["pay_allocations"] = self._validated_allocations(
                 self.initial_data.get("pay_allocations"), member_ids
             )
+            if self.instance is not None:
+                self._keep_posted_allocations(attrs["pay_allocations"])
 
         is_payable = attrs.get(
             "is_payable", getattr(self.instance, "is_payable", False)
@@ -376,6 +386,22 @@ class TaskSerializer(serializers.ModelSerializer):
             cleaned.append({"employee_id": employee_id, "amount": amount})
         return cleaned
 
+    def _keep_posted_allocations(self, allocations):
+        """A share already posted to payroll keeps its amount until its entry is deleted."""
+        wanted = {row["employee_id"]: row["amount"] for row in allocations}
+        for row in _posted_allocations(self.instance).select_related("employee"):
+            if wanted.get(row.employee_id) != row.amount:
+                raise serializers.ValidationError(
+                    {
+                        "pay_allocations": [
+                            _(
+                                "%(name)s's pay for this task is already in payroll, so it cannot change. Delete their draft pay adjustment first."
+                            )
+                            % {"name": row.employee.get_full_name()}
+                        ]
+                    }
+                )
+
     def create(self, validated_data):
         allocations = validated_data.pop("pay_allocations", None)
         task = _save_model(
@@ -400,17 +426,33 @@ class TaskSerializer(serializers.ModelSerializer):
         return task
 
     def _replace_allocations(self, task, allocations):
-        task.pay_allocations.all().delete()
+        # Changed in place, not deleted and recreated: a row carries the pay
+        # adjustment its share was posted in.
+        wanted = {row["employee_id"]: row["amount"] for row in allocations}
+        existing = {
+            row.employee_id: row
+            for row in TaskPayAllocation._base_manager.filter(task=task)
+        }
+        for employee_id, row in existing.items():
+            if employee_id not in wanted:
+                row.delete()
+            elif row.amount != wanted[employee_id]:
+                row.amount = wanted[employee_id]
+                row.save()
         TaskPayAllocation.objects.bulk_create(
             [
-                TaskPayAllocation(
-                    task=task,
-                    employee_id=row["employee_id"],
-                    amount=row["amount"],
-                )
-                for row in allocations
+                TaskPayAllocation(task=task, employee_id=employee_id, amount=amount)
+                for employee_id, amount in wanted.items()
+                if employee_id not in existing
             ]
         )
+
+
+def _posted_allocations(task):
+    """The task's shares already posted to payroll, whichever company is selected."""
+    return TaskPayAllocation._base_manager.filter(
+        task=task, payroll_adjustment__isnull=False
+    )
 
 
 class TimeSheetSerializer(serializers.ModelSerializer):

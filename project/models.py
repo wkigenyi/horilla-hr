@@ -381,8 +381,8 @@ class Task(HorillaModel):
     sequence = models.IntegerField(default=0)
     # Piece-rate payroll: payable tasks use TaskPayAllocation rows (per
     # participant). completed_at is when status became completed (end_date is
-    # the due date). payroll_adjustment links a task once it has been included
-    # in a draft/confirmed Pay Adjustment so it is not posted twice.
+    # the due date). Each allocation records the Pay Adjustment it was posted
+    # in, so each participant is paid for the task once.
     is_payable = models.BooleanField(
         default=False,
         verbose_name=_("Payable"),
@@ -393,15 +393,6 @@ class Task(HorillaModel):
         blank=True,
         editable=False,
         verbose_name=_("Completed On"),
-    )
-    payroll_adjustment = models.ForeignKey(
-        "payroll.PayAdjustment",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        editable=False,
-        related_name="tasks",
-        verbose_name=_("Payroll Adjustment"),
     )
     objects = HorillaCompanyManager("project__company_id")
 
@@ -716,6 +707,18 @@ class TaskPayAllocation(HorillaModel):
         verbose_name=_("Employee"),
     )
     amount = models.FloatField(verbose_name=_("Amount"))
+    # The Pay Adjustment this participant's amount was posted in. Set while
+    # that entry exists, draft or confirmed; deleting the entry clears it so
+    # the amount can be posted again.
+    payroll_adjustment = models.ForeignKey(
+        "payroll.PayAdjustment",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="task_allocations",
+        verbose_name=_("Payroll Adjustment"),
+    )
 
     objects = HorillaCompanyManager("task__project__company_id")
 

@@ -160,6 +160,72 @@ class TaskEarningsApiTests(TestCase):
         self.assertEqual(amounts[self.employee.pk], 40.0)
         self.assertEqual(amounts[self.other.pk], 25.0)
 
+    def _post_april(self):
+        posted = self.client.post(
+            "/api/v1/payroll/task-earnings/post/",
+            {"start_date": "2026-04-01", "end_date": "2026-04-30"},
+            format="json",
+        )
+        self.assertEqual(posted.status_code, 201, posted.data)
+        return {row["employee_id"]: row["id"] for row in posted.data["created"]}
+
+    def test_task_shows_its_payroll_link_per_participant(self):
+        before = self.client.get(f"/api/v1/project/task/{self.task.pk}/")
+        self.assertIsNone(before.data["payroll_adjustment"])
+        entries = self._post_april()
+        after = self.client.get(f"/api/v1/project/task/{self.task.pk}/")
+        self.assertIn(after.data["payroll_adjustment"], entries.values())
+        links = {
+            row["employee_id"]: row["payroll_adjustment"]
+            for row in after.data["pay_allocations"]
+        }
+        self.assertEqual(links, entries)
+
+    def test_posted_share_cannot_change_or_be_dropped(self):
+        self._post_april()
+        for allocations in (
+            [
+                {"employee_id": self.employee.pk, "amount": 999},
+                {"employee_id": self.other.pk, "amount": 80},
+            ],
+            [{"employee_id": self.employee.pk, "amount": 120}],
+        ):
+            response = self.client.put(
+                f"/api/v1/project/task/{self.task.pk}/",
+                {"pay_allocations": allocations},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn("pay_allocations", response.data)
+
+    def test_editing_shares_keeps_the_posted_links(self):
+        entries = self._post_april()
+        PayAdjustment.objects.get(pk=entries[self.other.pk]).delete()
+        response = self.client.put(
+            f"/api/v1/project/task/{self.task.pk}/",
+            {
+                "pay_allocations": [
+                    {"employee_id": self.employee.pk, "amount": 120},
+                    {"employee_id": self.other.pk, "amount": 95},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        links = dict(
+            self.task.pay_allocations.values_list("employee_id", "payroll_adjustment_id")
+        )
+        self.assertEqual(links, {self.employee.pk: entries[self.employee.pk], self.other.pk: None})
+        again = self.client.post(
+            "/api/v1/payroll/task-earnings/post/",
+            {"start_date": "2026-04-01", "end_date": "2026-04-30"},
+            format="json",
+        )
+        self.assertEqual(
+            [(row["employee_id"], row["amount"]) for row in again.data["created"]],
+            [(self.other.pk, 95.0)],
+        )
+
     def test_task_serializer_rejects_non_member_allocation(self):
         stranger = make_employee(
             company=self.company,

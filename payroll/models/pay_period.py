@@ -127,6 +127,7 @@ class PayPeriod(HorillaModel):
     # ---- opening ----
     @classmethod
     def _earliest_unposted_task_day(cls, company):
+        from payroll.methods.task_pay import unposted_task_filter
         from project.models import Task
 
         company_id = getattr(company, "pk", company)
@@ -137,8 +138,8 @@ class PayPeriod(HorillaModel):
                 is_payable=True,
                 status="completed",
                 completed_at__isnull=False,
-                payroll_adjustment__isnull=True,
             )
+            .filter(unposted_task_filter())
             .order_by("completed_at")
             .values_list("completed_at", flat=True)
             .first()
@@ -241,6 +242,7 @@ class PayPeriod(HorillaModel):
         )
 
     def _unposted_tasks(self):
+        from payroll.methods.task_pay import unposted_task_filter
         from project.models import Task
 
         return Task.objects.entire().filter(
@@ -249,8 +251,7 @@ class PayPeriod(HorillaModel):
             status="completed",
             completed_at__gte=self.start_date,
             completed_at__lte=self.end_date,
-            payroll_adjustment__isnull=True,
-        )
+        ).filter(unposted_task_filter())
 
     def close_blockers(self):
         """What must be finished first. Empty means the period can be closed."""

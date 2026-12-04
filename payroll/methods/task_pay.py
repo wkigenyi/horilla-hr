@@ -4,70 +4,113 @@ Post completed payable Horilla Tasks into draft Pay Adjustments for a period.
 Each TaskPayAllocation is that participant's amount — no splitting. Posting
 never confirms adjustments; HR reviews drafts, then uses the normal confirm
 flow.
+
+What has been posted is recorded per participant, on the allocation: a task
+with several participants is posted into one entry per person, and each
+person's share is posted once. It stays posted while its entry exists, draft
+or confirmed; only deleting the entry frees it to be posted again.
 """
 
 from collections import defaultdict
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext as _
 
 from payroll.models.models import PayAdjustment
 
 
-def _eligible_tasks(start_date, end_date, company=None):
-    from project.models import Task, TaskPayAllocation
+def _period_tasks(start_date, end_date, company=None):
+    from project.models import Task
 
-    allocations = TaskPayAllocation.objects.filter(amount__gt=0).select_related(
-        "employee"
-    )
-    queryset = (
-        Task.objects.filter(
-            is_payable=True,
-            status="completed",
-            completed_at__gte=start_date,
-            completed_at__lte=end_date,
-            payroll_adjustment__isnull=True,
-        )
-        .select_related("project")
-        .prefetch_related(Prefetch("pay_allocations", queryset=allocations))
-        .order_by("completed_at", "pk")
+    queryset = Task.objects.filter(
+        is_payable=True,
+        status="completed",
+        completed_at__gte=start_date,
+        completed_at__lte=end_date,
     )
     if company is not None:
         queryset = queryset.filter(project__company_id=company)
     return queryset
 
 
-def _aggregate(start_date, end_date, company=None):
+def _unposted_allocations(start_date, end_date, company=None):
+    from project.models import TaskPayAllocation
+
+    queryset = TaskPayAllocation.objects.filter(
+        amount__gt=0,
+        payroll_adjustment__isnull=True,
+        task__is_payable=True,
+        task__status="completed",
+        task__completed_at__gte=start_date,
+        task__completed_at__lte=end_date,
+    )
+    if company is not None:
+        queryset = queryset.filter(task__project__company_id=company)
+    return queryset.select_related("employee", "task").order_by(
+        "task__completed_at", "task_id", "pk"
+    )
+
+
+def unposted_task_filter():
+    """
+    A filter for Task querysets: payable work not yet fully posted.
+
+    True when some participant's amount is not in a pay adjustment yet, or
+    when the task has no participant amounts at all (it cannot be posted
+    until it has).
+    """
+    from project.models import TaskPayAllocation
+
+    allocations = TaskPayAllocation._base_manager.filter(
+        task=OuterRef("pk"), amount__gt=0
+    )
+    return Exists(allocations.filter(payroll_adjustment__isnull=True)) | ~Exists(
+        allocations
+    )
+
+
+def _aggregate(start_date, end_date, company=None, lock=False):
     """
     Build per-employee rows and skip notes for the period.
 
-    Each row: employee, amount, task_ids, titles.
+    Each row: employee, amount, task_ids, titles, allocation_ids. With
+    ``lock`` the allocations are locked until the transaction ends, so two
+    posts of the same period cannot both take them.
     """
     by_employee = defaultdict(
-        lambda: {"amount": 0.0, "task_ids": [], "titles": [], "employee": None}
+        lambda: {
+            "amount": 0.0,
+            "task_ids": [],
+            "titles": [],
+            "allocation_ids": [],
+            "employee": None,
+        }
     )
-    skips = []
+    allocations = _unposted_allocations(start_date, end_date, company=company)
+    if lock:
+        allocations = allocations.select_for_update(of=("self",))
+    for allocation in allocations:
+        task = allocation.task
+        employee = allocation.employee
+        row = by_employee[employee.pk]
+        row["employee"] = employee
+        row["amount"] = round(row["amount"] + float(allocation.amount), 2)
+        row["task_ids"].append(task.pk)
+        row["allocation_ids"].append(allocation.pk)
+        if task.title not in row["titles"]:
+            row["titles"].append(task.title)
 
-    for task in _eligible_tasks(start_date, end_date, company=company):
-        rows = [row for row in task.pay_allocations.all() if row.amount and row.amount > 0]
-        if not rows:
-            skips.append(
-                {
-                    "task_id": task.pk,
-                    "title": task.title,
-                    "reason": _("No participant pay amounts."),
-                }
-            )
-            continue
-        for allocation in rows:
-            employee = allocation.employee
-            row = by_employee[employee.pk]
-            row["employee"] = employee
-            row["amount"] = round(row["amount"] + float(allocation.amount), 2)
-            row["task_ids"].append(task.pk)
-            if task.title not in row["titles"]:
-                row["titles"].append(task.title)
+    skips = [
+        {
+            "task_id": task.pk,
+            "title": task.title,
+            "reason": _("No participant pay amounts."),
+        }
+        for task in _period_tasks(start_date, end_date, company=company)
+        .exclude(pay_allocations__amount__gt=0)
+        .order_by("completed_at", "pk")
+    ]
 
     rows = sorted(
         by_employee.values(),
@@ -102,12 +145,13 @@ def preview_task_earnings(start_date, end_date, company=None):
 
 def post_task_earnings(start_date, end_date, company=None):
     """
-    Create one draft arrears PayAdjustment per employee and link the tasks.
+    Create one draft arrears PayAdjustment per employee and link their shares.
 
     Employees whose pay month is already closed are skipped. Returns
     ``{created, skips, employees_skipped}``.
     """
-    rows, skips = _aggregate(start_date, end_date, company=company)
+    from project.models import TaskPayAllocation
+
     created = []
     employees_skipped = []
     title = _("Task earnings %(start)s–%(end)s") % {
@@ -116,6 +160,7 @@ def post_task_earnings(start_date, end_date, company=None):
     }
 
     with transaction.atomic():
+        rows, skips = _aggregate(start_date, end_date, company=company, lock=True)
         for row in rows:
             employee = row["employee"]
             if PayAdjustment._month_has_payslip(employee, end_date):
@@ -143,11 +188,9 @@ def post_task_earnings(start_date, end_date, company=None):
             )
             entry.full_clean()
             entry.save()
-            from project.models import Task
-
-            Task.objects.filter(pk__in=row["task_ids"]).update(
-                payroll_adjustment=entry
-            )
+            TaskPayAllocation._base_manager.filter(
+                pk__in=row["allocation_ids"]
+            ).update(payroll_adjustment=entry)
             created.append(
                 {
                     "id": entry.pk,
@@ -168,11 +211,10 @@ def post_task_earnings(start_date, end_date, company=None):
 
 
 def unlink_tasks_for_adjustment(adjustment):
-    """Clear Task.payroll_adjustment for tasks linked to this entry."""
-    from project.models import Task
+    """Free the task shares posted in this entry, so they can be posted again."""
+    from project.models import TaskPayAllocation
 
-    # Not Task.objects: a task is unlinked whichever company is selected, and the company
-    # filter's join through this link fails when a company is selected.
-    Task._base_manager.filter(payroll_adjustment=adjustment).update(
+    # The base manager: a share is freed whichever company is selected.
+    TaskPayAllocation._base_manager.filter(payroll_adjustment=adjustment).update(
         payroll_adjustment=None
     )
