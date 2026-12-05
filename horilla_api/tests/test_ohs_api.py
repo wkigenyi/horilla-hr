@@ -152,6 +152,30 @@ class OhsApiTests(TestCase):
         self.assertEqual(closed.status_code, 200, closed.content)
         self.assertEqual(closed.data["status"], "closed")
 
+    def test_officer_create_defaults_reporter_to_self(self):
+        other = make_employee(
+            company=self.company,
+            email="paper_reporter@test.horilla",
+            first_name="Pat",
+        )
+        base = {
+            "workplace": self.workplace.id,
+            "event_type": "near_miss",
+            "title": "Officer entry",
+            "description": "Recorded by the safety officer.",
+            "occurred_at": timezone.now().isoformat(),
+        }
+
+        mine = self.client.post("/api/v1/ohs/events/", base, format="json")
+        self.assertEqual(mine.status_code, 201, mine.content)
+        self.assertEqual(mine.data["reported_by"], self.employee.id)
+
+        theirs = self.client.post(
+            "/api/v1/ohs/events/", {**base, "reported_by": other.id}, format="json"
+        )
+        self.assertEqual(theirs.status_code, 201, theirs.content)
+        self.assertEqual(theirs.data["reported_by"], other.id)
+
     def test_self_report_without_add_oshevent(self):
         reporter = make_user("ohs_reporter", password="secret123")
         emp = make_employee(

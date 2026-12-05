@@ -229,6 +229,10 @@ class EventListCreate(APIView):
             data = dict(request.data)
         employee = _request_employee(request)
         if request.user.has_perm("ohs.add_oshevent"):
+            # An officer may record a report on someone's behalf; otherwise the
+            # officer is the reporter.
+            if data.get("reported_by") in (None, "") and employee is not None:
+                data["reported_by"] = employee.id
             serializer = OshEventSerializer(data=data)
             if serializer.is_valid():
                 serializer.save()
