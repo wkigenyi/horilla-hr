@@ -1394,9 +1394,13 @@ class Actiontype(HorillaModel):
 
     choice_actions = [
         ("warning", _("Warning")),
+        ("corrective", _("Corrective Action")),
         ("suspension", _("Suspension")),
         ("dismissal", _("Dismissal")),
     ]
+    # Kinds with no period to serve, so they never block sign-in and need
+    # no start date.
+    NON_BLOCKING = ("warning", "corrective")
 
     title = models.CharField(max_length=50)
     action_type = models.CharField(
@@ -1471,6 +1475,11 @@ class DisciplinaryAction(HorillaModel):
     )
     start_date = models.DateField(null=True)
     attachment = models.FileField(upload_to=upload_path, null=True, blank=True)
+    # The day the employees named here should have replied by. Optional;
+    # a reply after it is still taken and shown as late.
+    respond_by = models.DateField(
+        null=True, blank=True, verbose_name=_("Respond by")
+    )
     objects = HorillaCompanyManager("employee_id__employee_work_info__company_id")
 
     def __str__(self) -> str:
@@ -1673,6 +1682,84 @@ class EmployeeFamilyMember(HorillaModel):
     def save(self, *args, **kwargs):
         self.clean()
         super().save(*args, **kwargs)
+
+
+class DisciplinaryActionResponse(HorillaModel):
+    """
+    An employee's written reply to a disciplinary action against them, and
+    the outcome HR records on it. One reply per employee per action.
+    """
+
+    OUTCOME_PENDING = "pending"
+    OUTCOME_UPHELD = "upheld"
+    OUTCOME_REDUCED = "reduced"
+    OUTCOME_WITHDRAWN = "withdrawn"
+    OUTCOME_CHOICES = (
+        (OUTCOME_PENDING, _("Awaiting decision")),
+        (OUTCOME_UPHELD, _("Upheld")),
+        (OUTCOME_REDUCED, _("Reduced")),
+        (OUTCOME_WITHDRAWN, _("Withdrawn")),
+    )
+
+    action = models.ForeignKey(
+        DisciplinaryAction,
+        on_delete=models.CASCADE,
+        related_name="responses",
+        verbose_name=_("Disciplinary action"),
+    )
+    employee = models.ForeignKey(
+        Employee,
+        on_delete=models.CASCADE,
+        related_name="disciplinary_responses",
+        verbose_name=_("Employee"),
+    )
+    reply = models.TextField(verbose_name=_("Reply"))
+    attachment = models.FileField(
+        upload_to=upload_path, null=True, blank=True, verbose_name=_("Attachment")
+    )
+    submitted_at = models.DateTimeField(verbose_name=_("Submitted at"))
+    outcome = models.CharField(
+        max_length=20,
+        choices=OUTCOME_CHOICES,
+        default=OUTCOME_PENDING,
+        verbose_name=_("Outcome"),
+    )
+    outcome_note = models.TextField(blank=True, verbose_name=_("Outcome note"))
+    decided_by = models.ForeignKey(
+        Employee,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("Decided by"),
+    )
+    decided_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=_("Decided at")
+    )
+    objects = HorillaCompanyManager("employee__employee_work_info__company_id")
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        verbose_name = _("Disciplinary action response")
+        verbose_name_plural = _("Disciplinary action responses")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["action", "employee"],
+                name="unique_disciplinary_response_per_employee",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.employee} — {self.action}"
+
+    @property
+    def is_late(self):
+        respond_by = self.action.respond_by if self.action_id else None
+        if not respond_by or not self.submitted_at:
+            return False
+        from django.utils import timezone
+
+        return timezone.localtime(self.submitted_at).date() > respond_by
 
 
 class EmployeeIdentifier(HorillaModel):

@@ -76,6 +76,17 @@ class ActionTypeAPITests(TestCase):
         blocking.refresh_from_db()
         self.assertFalse(blocking.block_option)
 
+    def test_corrective_action_never_blocks_sign_in(self):
+        self.grant("add_actiontype")
+        response = self.client.post(
+            TYPE_URL,
+            {"title": "Retraining", "action_type": "corrective", "block_option": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["action_type"], "corrective")
+        self.assertFalse(response.data["block_option"])
+
     def test_create_without_permission_is_refused(self):
         response = self.client.post(
             TYPE_URL, {"title": "Nope", "action_type": "warning"}, format="json"
@@ -117,6 +128,11 @@ class DisciplinaryActionAPITests(TestCase):
 
     def test_warning_needs_no_start_date(self):
         response = self.post(action=self.warning.pk)
+        self.assertEqual(response.status_code, 201, response.data)
+
+    def test_corrective_action_needs_no_start_date(self):
+        corrective = Actiontype.objects.create(title="Retraining", action_type="corrective")
+        response = self.post(action=corrective.pk)
         self.assertEqual(response.status_code, 201, response.data)
 
     def test_suspension_needs_a_start_date(self):

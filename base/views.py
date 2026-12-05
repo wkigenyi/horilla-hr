@@ -7824,7 +7824,7 @@ def action_type_update(request, act_id):
         return HorillaRedirect(request)
     form = ActiontypeForm(instance=action)
 
-    if action.action_type == "warning":
+    if action.action_type in Actiontype.NON_BLOCKING:
         if (
             AccountBlockUnblock.objects.first()
             and AccountBlockUnblock.objects.first().is_enabled
@@ -7835,7 +7835,7 @@ def action_type_update(request, act_id):
         form = ActiontypeForm(request.POST, instance=action)
         if form.is_valid():
             act_type = form.cleaned_data["action_type"]
-            if act_type == "warning":
+            if act_type in Actiontype.NON_BLOCKING:
                 form.instance.block_option = False
             form.save()
             form = ActiontypeForm()

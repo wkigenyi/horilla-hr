@@ -54,7 +54,7 @@
         		success: function (response) {
 
         			// Check if the response.action_type is "warning"
-        			if (response.action_type === "warning") {
+        			if (["warning", "corrective"].includes(response.action_type)) {
 
         				// Hide the 'block_option' field
         				//parentForm.find('[id=id_block_option]').parent().hide();

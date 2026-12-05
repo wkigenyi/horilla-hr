@@ -25,8 +25,9 @@ class ActiontypeSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         kind = attrs.get("action_type") or getattr(self.instance, "action_type", None)
-        # A warning never blocks sign-in; the web form clears it the same way.
-        if kind == "warning":
+        # A warning or corrective action never blocks sign-in; the web form
+        # clears it the same way.
+        if kind in Actiontype.NON_BLOCKING:
             attrs["block_option"] = False
         return attrs
 
@@ -303,9 +304,25 @@ class EmployeeBulkUpdateSerializer(serializers.ModelSerializer):
 
 
 class DisciplinaryActionSerializer(serializers.ModelSerializer):
+    # Replies in from the employees named on the action.
+    response_count = serializers.SerializerMethodField()
+    # Names for the screen, alongside the employee_id and action ids.
+    employees_detail = serializers.SerializerMethodField()
+    action_title = serializers.CharField(source="action.title", read_only=True)
+    action_type = serializers.CharField(source="action.action_type", read_only=True)
+
     class Meta:
         model = DisciplinaryAction
         fields = "__all__"
+
+    def get_response_count(self, obj):
+        return obj.responses.count()
+
+    def get_employees_detail(self, obj):
+        return [
+            {"id": employee.id, "name": employee.get_full_name()}
+            for employee in obj.employee_id.all()
+        ]
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -315,7 +332,7 @@ class DisciplinaryActionSerializer(serializers.ModelSerializer):
         )
         # Suspensions and dismissals run from a start date; the sign-in
         # scheduler cannot place one without it.
-        if action and action.action_type != "warning" and not start_date:
+        if action and action.action_type not in Actiontype.NON_BLOCKING and not start_date:
             raise serializers.ValidationError(
                 {"start_date": _("Choose the date this action starts.")}
             )

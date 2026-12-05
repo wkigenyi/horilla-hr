@@ -19,7 +19,7 @@
         if (!$select.length) return;
         var $blockDiv = $select.closest("form").find("#id_block_option_parent_div");
         if (!$blockDiv.length) return;
-        if ($select.val() === "warning" || !$select.val()) {
+        if (["warning", "corrective"].includes($select.val()) || !$select.val()) {
             $blockDiv.hide();
         } else {
             $blockDiv.show();

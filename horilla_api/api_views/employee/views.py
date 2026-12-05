@@ -821,14 +821,16 @@ class DisciplinaryActionAPIView(APIView):
                 & disciplinary_action.employee_id.all()
                 else False
             )
+            # employee_id holds every employee the action is against.
+            is_named = disciplinary_action.employee_id.filter(pk=employee.pk).exists()
             if (
-                (employee == disciplinary_action.employee_id)
+                is_named
                 or is_manager
                 or request.user.has_perm("employee.view_disciplinaryaction")
             ):
                 serializer = DisciplinaryActionSerializer(disciplinary_action)
                 return Response(serializer.data, status=200)
-            return Response({"error": _("No permission")}, status=400)
+            return Response({"error": _("No permission")}, status=403)
         else:
             employee = request.user.employee_get
             is_manager = EmployeeWorkInformation.objects.filter(

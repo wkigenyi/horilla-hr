@@ -1,0 +1,268 @@
+"""
+JSON API for replies to disciplinary (corrective) actions.
+
+An employee named on an action writes one reply to it, optionally with an
+attachment. HR, holding change_disciplinaryaction, records the outcome:
+upheld, reduced or withdrawn, with a note. The employee can change the reply
+until an outcome is recorded. HR can also enter a reply on someone's behalf,
+for one handed in on paper.
+"""
+
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from employee.models import DisciplinaryAction, DisciplinaryActionResponse, Employee
+from horilla_api.api_methods.base.pagination import HorillaPageNumberPagination
+
+DECIDE_PERM = "employee.change_disciplinaryaction"
+VIEW_PERM = "employee.view_disciplinaryaction"
+
+
+def _name(employee):
+    return employee.get_full_name() if employee else None
+
+
+class DisciplinaryActionResponseSerializer(serializers.ModelSerializer):
+    action_title = serializers.CharField(source="action.action.title", read_only=True)
+    respond_by = serializers.DateField(source="action.respond_by", read_only=True)
+    employee_name = serializers.SerializerMethodField()
+    outcome_display = serializers.CharField(
+        source="get_outcome_display", read_only=True
+    )
+    decided_by_name = serializers.SerializerMethodField()
+    late = serializers.BooleanField(source="is_late", read_only=True)
+
+    class Meta:
+        model = DisciplinaryActionResponse
+        fields = (
+            "id",
+            "action",
+            "action_title",
+            "respond_by",
+            "employee",
+            "employee_name",
+            "reply",
+            "attachment",
+            "submitted_at",
+            "late",
+            "outcome",
+            "outcome_display",
+            "outcome_note",
+            "decided_by",
+            "decided_by_name",
+            "decided_at",
+        )
+        read_only_fields = (
+            "id",
+            "submitted_at",
+            "decided_by",
+            "decided_at",
+        )
+
+    def get_employee_name(self, obj):
+        return _name(obj.employee)
+
+    def get_decided_by_name(self, obj):
+        return _name(obj.decided_by)
+
+
+class ReplySerializer(serializers.Serializer):
+    reply = serializers.CharField(trim_whitespace=True)
+    attachment = serializers.FileField(required=False, allow_null=True)
+
+
+class OutcomeSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(
+        choices=DisciplinaryActionResponse.OUTCOME_CHOICES
+    )
+    outcome_note = serializers.CharField(
+        required=False, allow_blank=True, trim_whitespace=True
+    )
+
+
+def _forbidden(detail=None):
+    return Response(
+        {"detail": detail or _("You do not have permission to perform this action.")},
+        status=status.HTTP_403_FORBIDDEN,
+    )
+
+
+def _not_found(detail):
+    return Response({"detail": detail}, status=status.HTTP_404_NOT_FOUND)
+
+
+def _caller(request):
+    return getattr(request.user, "employee_get", None)
+
+
+def _visible_responses(request):
+    queryset = DisciplinaryActionResponse.objects.select_related(
+        "action__action", "employee", "decided_by"
+    )
+    if request.user.has_perm(VIEW_PERM):
+        return queryset
+    caller = _caller(request)
+    if caller is None:
+        return queryset.none()
+    ids = [caller.pk, *caller.get_subordinate_employees().values_list("pk", flat=True)]
+    return queryset.filter(employee_id__in=ids)
+
+
+def _is_named(action, employee):
+    return action.employee_id.filter(pk=employee.pk).exists()
+
+
+class DisciplinaryActionResponseAPIView(APIView):
+    """
+    GET    disciplinary-action-response/            replies you can see; filter
+                                                    by ?action= and ?employee=
+    POST   disciplinary-action-response/            reply to an action
+    GET    disciplinary-action-response/<pk>/       one reply
+    PATCH  disciplinary-action-response/<pk>/       change the reply before
+                                                    an outcome is recorded
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk=None):
+        queryset = _visible_responses(request)
+        if pk is not None:
+            response = queryset.filter(pk=pk).first()
+            if response is None:
+                return _not_found(_("Reply not found."))
+            return Response(DisciplinaryActionResponseSerializer(response).data)
+        for key in ("action", "employee", "outcome"):
+            value = request.GET.get(key)
+            if value not in (None, ""):
+                queryset = queryset.filter(**{key: value})
+        paginator = HorillaPageNumberPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        return paginator.get_paginated_response(
+            DisciplinaryActionResponseSerializer(page, many=True).data
+        )
+
+    def post(self, request, pk=None):
+        if pk is not None:
+            return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
+        caller = _caller(request)
+        action = DisciplinaryAction.objects.filter(pk=request.data.get("action")).first()
+        if action is None:
+            return Response(
+                {"action": [_("Choose the action you are replying to.")]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        employee_id = request.data.get("employee")
+        if employee_id in (None, ""):
+            employee = caller
+        else:
+            employee = Employee.objects.filter(pk=employee_id).first()
+        if employee is None:
+            return Response(
+                {"employee": [_("Choose whose reply this is.")]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Your own reply, or HR entering one handed in on paper.
+        if (caller is None or employee.pk != caller.pk) and not request.user.has_perm(
+            DECIDE_PERM
+        ):
+            return _forbidden()
+        if not _is_named(action, employee):
+            return Response(
+                {"action": [_("This action is not against this employee.")]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if DisciplinaryActionResponse.objects.filter(
+            action=action, employee=employee
+        ).exists():
+            return Response(
+                {"detail": _("A reply to this action is already in. Change that one instead.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = ReplySerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        response = DisciplinaryActionResponse.objects.create(
+            action=action,
+            employee=employee,
+            reply=serializer.validated_data["reply"],
+            attachment=serializer.validated_data.get("attachment"),
+            submitted_at=timezone.now(),
+        )
+        return Response(
+            DisciplinaryActionResponseSerializer(response).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    def patch(self, request, pk=None):
+        if pk is None:
+            return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
+        response = _visible_responses(request).filter(pk=pk).first()
+        if response is None:
+            return _not_found(_("Reply not found."))
+        caller = _caller(request)
+        is_own = caller is not None and caller.pk == response.employee_id
+        if not is_own and not request.user.has_perm(DECIDE_PERM):
+            return _forbidden()
+        if response.outcome != DisciplinaryActionResponse.OUTCOME_PENDING:
+            return Response(
+                {"detail": _("An outcome is recorded on this reply, so it can no longer change.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = ReplySerializer(data=request.data, partial=True)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        data = serializer.validated_data
+        if "reply" in data:
+            response.reply = data["reply"]
+        if "attachment" in data:
+            response.attachment = data["attachment"]
+        response.save()
+        return Response(DisciplinaryActionResponseSerializer(response).data)
+
+
+class DisciplinaryActionResponseOutcomeAPIView(APIView):
+    """
+    POST disciplinary-action-response/<pk>/outcome/
+        {"outcome": "upheld" | "reduced" | "withdrawn" | "pending", "outcome_note": "..."}
+
+    Records HR's decision on a reply. Setting it back to pending reopens the
+    reply for the employee to change.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        if not request.user.has_perm(DECIDE_PERM):
+            return _forbidden()
+        response = DisciplinaryActionResponse.objects.filter(pk=pk).first()
+        if response is None:
+            return _not_found(_("Reply not found."))
+        caller = _caller(request)
+        if caller is not None and caller.pk == response.employee_id:
+            return _forbidden(_("Someone else must decide on your own reply."))
+        serializer = OutcomeSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        outcome = serializer.validated_data["outcome"]
+        note = serializer.validated_data.get("outcome_note", "")
+        if outcome == DisciplinaryActionResponse.OUTCOME_REDUCED and not note:
+            return Response(
+                {"outcome_note": [_("Say what the action is reduced to.")]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        response.outcome = outcome
+        response.outcome_note = note
+        if outcome == DisciplinaryActionResponse.OUTCOME_PENDING:
+            response.decided_by = None
+            response.decided_at = None
+        else:
+            response.decided_by = _caller(request)
+            response.decided_at = timezone.now()
+        response.save()
+        return Response(DisciplinaryActionResponseSerializer(response).data)
