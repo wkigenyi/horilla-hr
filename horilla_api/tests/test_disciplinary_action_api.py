@@ -160,6 +160,25 @@ class DisciplinaryActionAPITests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["days"], 2)
 
+    def test_suspension_without_days_runs_until_further_notice(self):
+        response = self.post(
+            action=self.suspension.pk,
+            unit_in="days",
+            start_date=str(date.today()),
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data["days"])
+
+    def test_suspension_of_zero_days_is_refused(self):
+        response = self.post(
+            action=self.suspension.pk,
+            unit_in="days",
+            days=0,
+            start_date=str(date.today()),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("days", response.data)
+
 
 class SignInBlockSchedulerTests(TestCase):
     def setUp(self):
@@ -197,6 +216,16 @@ class SignInBlockSchedulerTests(TestCase):
         self.user.is_active = False
         self.user.save()
         self.suspend(date.today() - timedelta(days=5), 2)
+        block_unblock_disciplinary()
+        self.assertTrue(self.active())
+
+    def test_open_ended_suspension_blocks_from_its_start(self):
+        self.suspend(date.today() - timedelta(days=30), None)
+        block_unblock_disciplinary()
+        self.assertFalse(self.active())
+
+    def test_open_ended_suspension_waits_for_its_start(self):
+        self.suspend(date.today() + timedelta(days=1), None)
         block_unblock_disciplinary()
         self.assertTrue(self.active())
 

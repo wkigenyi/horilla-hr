@@ -1,6 +1,9 @@
 {% load i18n %} {% load basefilters %}
 {% if instance.action.action_type == 'suspension' %}
                     <div >{{ instance.action }}
+                      {% if instance.unit_in == "days" and not instance.days %}
+                      <p class="fw-bold mt-2">{% trans "Suspended until further notice." %}</p>
+                      {% else %}
                       <p class="fw-bold mt-2">{% trans "Suspended for" %}
                         {% if instance.unit_in == "days" %}
                          {{ instance.days }} {% trans "days" %}.
@@ -8,6 +11,7 @@
                          {{ instance.hours }} {% trans "hours" %}.
                         {% endif %}
                       </p>
+                      {% endif %}
                     </div>
                 {% else %}
                     <div >{{ instance.action }}</div>

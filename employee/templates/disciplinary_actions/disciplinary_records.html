@@ -89,6 +89,9 @@
                     </div>
                     {% if i.action.action_type == 'suspension' %}
                     <div data-cell-index="1" class="oh-sticky-table__td">{{ i.action }}
+                        {% if i.unit_in == "days" and not i.days %}
+                        <p class="fw-bold mt-2">{% trans "Suspended until further notice." %}</p>
+                        {% else %}
                         <p class="fw-bold mt-2">{% trans "Suspended for" %}
                             {% if i.unit_in == "days" %}
                             {{ i.days }} {% trans "days" %}.
@@ -96,6 +99,7 @@
                             {{ i.hours }} {% trans "hours" %}.
                             {% endif %}
                         </p>
+                        {% endif %}
                     </div>
                     {% else %}
                     <div data-cell-index="1" class="oh-sticky-table__td">{{ i.action }}</div>
@@ -103,7 +107,7 @@
                     <div data-cell-index="5" class="oh-sticky-table__td">
                         {{ i.action.block_option|yes_no }}
                     </div>
-                    {% if i.action.action_type == 'suspension' and i.unit_in == "days" %}
+                    {% if i.action.action_type == 'suspension' and i.unit_in == "days" and i.days %}
                     <div data-cell-index="2" class="oh-sticky-table__td">
                         <span class="dateformat_changer">{{ i.start_date }}</span>
                         &nbsp to &nbsp<span class="dateformat_changer">{{ i.start_date | add_days:i.days }}</span>

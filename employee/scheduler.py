@@ -54,6 +54,10 @@ def block_unblock_disciplinary():
                     active = True
                 elif today >= start_date:
                     active = False
+            elif not by_hours and today >= dis.start_date:
+                # No number of days: until further notice. It lifts once HR
+                # gives the suspension a length and that has run out.
+                active = False
 
             if by_hours and dis.hours:
                 if today != dis.start_date:
@@ -92,7 +96,7 @@ def block_unblock_disciplinary():
                         user.is_active = active
                         user.save()
 
-            if not by_hours and dis.days and active is not None:
+            if not by_hours and active is not None:
                 HorillaUser.objects.filter(id__in=user_ids).update(is_active=active)
 
         elif dis.action.action_type == "dismissal":

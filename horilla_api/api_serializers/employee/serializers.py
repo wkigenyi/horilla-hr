@@ -345,8 +345,9 @@ class DisciplinaryActionSerializer(serializers.ModelSerializer):
                         {"hours": _("Enter how long the suspension lasts.")}
                     )
             else:
+                # No number of days means until further notice.
                 days = attrs.get("days", getattr(self.instance, "days", None))
-                if not days or days < 1:
+                if days is not None and days < 1:
                     raise serializers.ValidationError(
                         {"days": _("Enter at least one day.")}
                     )

@@ -1466,7 +1466,9 @@ class DisciplinaryAction(HorillaModel):
     action = models.ForeignKey(Actiontype, on_delete=models.CASCADE)
     description = models.TextField(max_length=255)
     unit_in = models.CharField(max_length=10, choices=choices, default="days")
-    days = models.IntegerField(null=True, default=1)
+    # A suspension in days with no number runs until further notice: it
+    # blocks sign-in from its start date until HR gives it a length.
+    days = models.IntegerField(null=True, blank=True, default=None)
     hours = models.CharField(
         max_length=6,
         default="00:00",
