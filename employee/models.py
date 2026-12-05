@@ -1469,6 +1469,9 @@ class DisciplinaryAction(HorillaModel):
     # A suspension in days with no number runs until further notice: it
     # blocks sign-in from its start date until HR gives it a length.
     days = models.IntegerField(null=True, blank=True, default=None)
+    # The day HR lifted a suspension early, or ended one that ran until
+    # further notice. Set only through the lift endpoint.
+    lifted_on = models.DateField(null=True, blank=True, verbose_name=_("Lifted on"))
     hours = models.CharField(
         max_length=6,
         default="00:00",

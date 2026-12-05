@@ -314,6 +314,8 @@ class DisciplinaryActionSerializer(serializers.ModelSerializer):
     class Meta:
         model = DisciplinaryAction
         fields = "__all__"
+        # Set only by lifting the suspension.
+        read_only_fields = ("lifted_on",)
 
     def get_response_count(self, obj):
         return obj.responses.count()

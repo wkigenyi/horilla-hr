@@ -4,6 +4,7 @@ from ...api_views.dashboard.views import EssDashboardWidgetAPIView
 from ...api_views.employee import views as views
 from ...api_views.employee.admin_reset_password import AdminResetPasswordAPIView
 from ...api_views.employee.company_assign import EmployeeBulkCompanyView
+from ...api_views.employee.disciplinary_lift import LiftSuspensionAPIView
 from ...api_views.employee.disciplinary_response import (
     DisciplinaryActionResponseAPIView,
     DisciplinaryActionResponseOutcomeAPIView,
@@ -135,6 +136,11 @@ urlpatterns = [
         "disciplinary-action/<int:pk>/",
         views.DisciplinaryActionAPIView.as_view(),
         name="api-disciplinary-action-detail",
+    ),
+    path(
+        "disciplinary-action/<int:pk>/lift/",
+        LiftSuspensionAPIView.as_view(),
+        name="api-disciplinary-action-lift",
     ),
     path(
         "disciplinary-action-response/",

@@ -41,6 +41,9 @@ def block_unblock_disciplinary():
             continue
 
         if dis.action.action_type == "suspension":
+            # Lifting restores sign-in on the spot; later runs leave it be.
+            if dis.lifted_on is not None:
+                continue
             active = None
             # Only the unit the action was given counts: `hours` defaults to
             # "00:00", which is truthy, so checking it alone made every

@@ -241,3 +241,118 @@ class SignInBlockSchedulerTests(TestCase):
         undated.employee_id.add(self.employee)
         block_unblock_disciplinary()
         self.assertFalse(self.active())
+
+
+class LiftSuspensionAPITests(TestCase):
+    """HR lifts a running suspension in days, open-ended or not."""
+
+    def setUp(self):
+        set_selected_company(None)
+        self.company = make_company("Discipline Co")
+        self.hr = make_user("lift_hr")
+        make_employee(company=self.company, email="lifter@test.horilla", user=self.hr)
+        self.hr.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="employee",
+                codename="change_disciplinaryaction",
+            )
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=type(self.hr).objects.get(pk=self.hr.pk))
+        self.person = make_user("lifted_person")
+        self.employee = make_employee(
+            company=self.company, email="lifted@test.horilla", user=self.person
+        )
+        self.suspension = Actiontype.objects.create(
+            title="Suspension", action_type="suspension", block_option=True
+        )
+
+    def suspend(self, start, days=None, kind=None):
+        action = DisciplinaryAction.objects.create(
+            action=kind or self.suspension,
+            description="Suspended",
+            unit_in="days",
+            days=days,
+            start_date=start,
+        )
+        action.employee_id.add(self.employee)
+        return action
+
+    def lift(self, action):
+        return self.client.post(f"{ACTION_URL}{action.pk}/lift/")
+
+    def active(self):
+        self.person.refresh_from_db()
+        return self.person.is_active
+
+    def test_lifting_an_open_ended_suspension_restores_sign_in(self):
+        action = self.suspend(date.today() - timedelta(days=10))
+        block_unblock_disciplinary()
+        self.assertFalse(self.active())
+
+        response = self.lift(action)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["lifted_on"], str(date.today()))
+        self.assertTrue(self.active())
+        # The scheduler leaves a lifted suspension alone.
+        block_unblock_disciplinary()
+        self.assertTrue(self.active())
+
+    def test_a_fixed_suspension_can_be_lifted_early(self):
+        action = self.suspend(date.today() - timedelta(days=1), days=5)
+        block_unblock_disciplinary()
+        response = self.lift(action)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(self.active())
+
+    def test_another_running_action_keeps_the_employee_out(self):
+        dismissal = Actiontype.objects.create(
+            title="Dismissal", action_type="dismissal", block_option=True
+        )
+        self.suspend(date.today() - timedelta(days=2), kind=dismissal)
+        action = self.suspend(date.today() - timedelta(days=1))
+        block_unblock_disciplinary()
+
+        response = self.lift(action)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(self.active())
+
+    def test_a_suspension_not_yet_started_cannot_be_lifted(self):
+        action = self.suspend(date.today() + timedelta(days=1))
+        self.assertEqual(self.lift(action).status_code, 400)
+
+    def test_a_lifted_suspension_cannot_be_lifted_again(self):
+        action = self.suspend(date.today() - timedelta(days=1))
+        self.assertEqual(self.lift(action).status_code, 200)
+        self.assertEqual(self.lift(action).status_code, 400)
+
+    def test_lifting_needs_permission(self):
+        action = self.suspend(date.today() - timedelta(days=1))
+        other = make_user("no_perm")
+        make_employee(company=self.company, email="noperm@test.horilla", user=other)
+        self.client.force_authenticate(user=type(other).objects.get(pk=other.pk))
+        self.assertEqual(self.lift(action).status_code, 403)
+
+    def test_lifted_on_cannot_be_set_when_saving(self):
+        self.hr.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="employee", codename="add_disciplinaryaction"
+            )
+        )
+        self.client.force_authenticate(user=type(self.hr).objects.get(pk=self.hr.pk))
+        response = self.client.post(
+            ACTION_URL,
+            {
+                "employee_id": [self.employee.pk],
+                "action": self.suspension.pk,
+                "description": "Suspended",
+                "unit_in": "days",
+                "start_date": str(date.today()),
+                "lifted_on": str(date.today()),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data["lifted_on"])
