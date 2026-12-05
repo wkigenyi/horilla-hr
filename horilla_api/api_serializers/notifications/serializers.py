@@ -16,6 +16,7 @@ class NotificationSerializer(serializers.ModelSerializer):
             "unread",
             "verb",
             "message",
+            "description",
             "timestamp",
             "deleted",
             "data",

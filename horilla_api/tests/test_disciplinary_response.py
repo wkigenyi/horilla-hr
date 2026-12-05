@@ -173,6 +173,32 @@ class DisciplinaryResponseTests(TestCase):
         rows = inbox.data["results"] if isinstance(inbox.data, dict) else inbox.data
         self.assertIn(f"{name} replied to Written warning.", [row["message"] for row in rows])
 
+    def test_employee_is_told_the_outcome(self):
+        created = self.reply(self.user, {"action": self.action.pk, "reply": "Explanation."})
+        url = f"{BASE}{created.data['id']}/outcome/"
+        told = Notification.objects.filter(recipient=self.user).order_by("-timestamp")
+
+        self.client.force_authenticate(user=self.hr_user)
+        self.client.post(
+            url, {"outcome": "reduced", "outcome_note": "Verbal warning instead."}, format="json"
+        )
+        self.assertEqual(told.count(), 1)
+        self.assertEqual(
+            told.first().get_translated_verb(), "Written warning was reduced after your reply."
+        )
+        self.assertEqual(told.first().description, "Verbal warning instead.")
+
+        self.client.post(url, {"outcome": "pending"}, format="json")
+        self.assertEqual(
+            told.first().get_translated_verb(),
+            "Your reply to Written warning was reopened. You can change it.",
+        )
+
+        self.client.force_authenticate(user=self.user)
+        inbox = self.client.get("/api/v1/notifications/notifications/list/all")
+        rows = inbox.data["results"] if isinstance(inbox.data, dict) else inbox.data
+        self.assertIn("Verbal warning instead.", [row["description"] for row in rows])
+
     def test_hr_entering_a_paper_reply_is_not_told_about_it(self):
         self.reply(
             self.hr_user,

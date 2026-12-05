@@ -178,6 +178,45 @@ def _tell_deciders(request, response, changed=False):
         logger.exception("Could not notify HR of disciplinary reply %s", response.pk)
 
 
+OUTCOME_VERBS = {
+    DisciplinaryActionResponse.OUTCOME_PENDING: gettext_noop(
+        "Your reply to %(action)s was reopened. You can change it."
+    ),
+    DisciplinaryActionResponse.OUTCOME_UPHELD: gettext_noop(
+        "%(action)s was upheld after your reply."
+    ),
+    DisciplinaryActionResponse.OUTCOME_REDUCED: gettext_noop(
+        "%(action)s was reduced after your reply."
+    ),
+    DisciplinaryActionResponse.OUTCOME_WITHDRAWN: gettext_noop(
+        "%(action)s was withdrawn after your reply."
+    ),
+}
+
+
+def _tell_employee(request, response):
+    """Let the employee know what HR decided on their reply."""
+    try:
+        user = response.employee.employee_user_id
+        verb = OUTCOME_VERBS.get(response.outcome)
+        if user is None or not user.is_active or user.pk == request.user.pk or not verb:
+            return
+        notify.send(
+            _caller(request) or response.employee,
+            recipient=user,
+            verb=verb,
+            verb_params={"action": str(response.action.action)},
+            # HR's note, which the employee reads with the outcome.
+            description=response.outcome_note or None,
+            redirect=reverse("disciplinary-actions"),
+            icon="chatbox-ellipses",
+            api_redirect=f"/api/v1/employee/disciplinary-action/{response.action_id}/",
+        )
+    except Exception:
+        # The outcome is saved either way; a failed notice must not undo it.
+        logger.exception("Could not notify employee of outcome on reply %s", response.pk)
+
+
 def _is_named(action, employee):
     return action.employee_id.filter(pk=employee.pk).exists()
 
@@ -333,4 +372,5 @@ class DisciplinaryActionResponseOutcomeAPIView(APIView):
             response.decided_by = _caller(request)
             response.decided_at = timezone.now()
         response.save()
+        _tell_employee(request, response)
         return Response(DisciplinaryActionResponseSerializer(response).data)
