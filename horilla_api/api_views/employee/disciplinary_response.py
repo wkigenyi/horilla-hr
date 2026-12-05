@@ -8,18 +8,29 @@ until an outcome is recorded. HR can also enter a reply on someone's behalf,
 for one handed in on paper.
 """
 
+import logging
+
+from django.conf import settings
+from django.contrib.auth.models import Permission
+from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_noop
+from notifications.signals import notify
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from horilla_auth.models import HorillaUser
 from employee.models import DisciplinaryAction, DisciplinaryActionResponse, Employee
 from horilla_api.api_methods.base.pagination import HorillaPageNumberPagination
 
 DECIDE_PERM = "employee.change_disciplinaryaction"
 VIEW_PERM = "employee.view_disciplinaryaction"
+
+logger = logging.getLogger(__name__)
 
 
 def _name(employee):
@@ -112,6 +123,61 @@ def _visible_responses(request):
     return queryset.filter(employee_id__in=ids)
 
 
+def _deciders(company_id):
+    """
+    Active users who may record an outcome on a reply from someone in this
+    company: superusers, holders of the permission itself, and members of
+    a group that grants it -- for this company, when group grants are made
+    per company.
+    """
+    app_label, codename = DECIDE_PERM.split(".")
+    permission = Permission.objects.filter(
+        content_type__app_label=app_label, codename=codename
+    ).first()
+    who = Q(is_superuser=True)
+    if permission is not None:
+        who |= Q(user_permissions=permission)
+        if getattr(settings, "COMPANY_SCOPED_PERMISSIONS", False):
+            grants = Q(company_group_assignments__group__permissions=permission)
+            if company_id is not None:
+                grants &= Q(company_group_assignments__company_id=company_id)
+            who |= grants
+        else:
+            who |= Q(groups__permissions=permission)
+    return HorillaUser.objects.filter(who, is_active=True).distinct()
+
+
+def _tell_deciders(request, response, changed=False):
+    """Let HR know a reply is in, or has changed, so they can decide on it."""
+    try:
+        work_info = getattr(response.employee, "employee_work_info", None)
+        company_id = getattr(work_info, "company_id_id", None)
+        recipients = _deciders(company_id).exclude(pk=request.user.pk)
+        if not recipients.exists():
+            return
+        if changed:
+            verb = gettext_noop("%(employee)s changed their reply to %(action)s.")
+        elif response.is_late:
+            verb = gettext_noop("%(employee)s replied late to %(action)s.")
+        else:
+            verb = gettext_noop("%(employee)s replied to %(action)s.")
+        notify.send(
+            response.employee,
+            recipient=recipients,
+            verb=verb,
+            verb_params={
+                "employee": response.employee.get_full_name(),
+                "action": str(response.action.action),
+            },
+            redirect=reverse("disciplinary-actions"),
+            icon="chatbox-ellipses",
+            api_redirect=f"/api/v1/employee/disciplinary-action/{response.action_id}/",
+        )
+    except Exception:
+        # The reply is saved either way; a failed notice must not undo it.
+        logger.exception("Could not notify HR of disciplinary reply %s", response.pk)
+
+
 def _is_named(action, employee):
     return action.employee_id.filter(pk=employee.pk).exists()
 
@@ -194,6 +260,7 @@ class DisciplinaryActionResponseAPIView(APIView):
             attachment=serializer.validated_data.get("attachment"),
             submitted_at=timezone.now(),
         )
+        _tell_deciders(request, response)
         return Response(
             DisciplinaryActionResponseSerializer(response).data,
             status=status.HTTP_201_CREATED,
@@ -223,6 +290,7 @@ class DisciplinaryActionResponseAPIView(APIView):
         if "attachment" in data:
             response.attachment = data["attachment"]
         response.save()
+        _tell_deciders(request, response, changed=True)
         return Response(DisciplinaryActionResponseSerializer(response).data)
 
 

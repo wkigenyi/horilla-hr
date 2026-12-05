@@ -7,6 +7,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from employee.models import Actiontype, DisciplinaryAction, DisciplinaryActionResponse
+from notifications.models import Notification
 from horilla.horilla_middlewares import set_selected_company
 from horilla.testkit import make_company, make_employee, make_user
 
@@ -146,6 +147,38 @@ class DisciplinaryResponseTests(TestCase):
             f"{BASE}{created.data['id']}/outcome/", {"outcome": "withdrawn"}, format="json"
         )
         self.assertEqual(own.status_code, 403, own.content)
+
+    def test_hr_is_told_when_an_employee_replies(self):
+        created = self.reply(self.user, {"action": self.action.pk, "reply": "The bus broke down."})
+        self.assertEqual(created.status_code, 201, created.content)
+
+        name = self.employee.get_full_name()
+        told = Notification.objects.filter(recipient=self.hr_user)
+        self.assertEqual(told.count(), 1)
+        self.assertEqual(
+            told.get().get_translated_verb(), f"{name} replied to Written warning."
+        )
+        self.assertFalse(Notification.objects.filter(recipient=self.user).exists())
+        self.assertFalse(Notification.objects.filter(recipient=self.stranger_user).exists())
+
+        self.client.patch(f"{BASE}{created.data['id']}/", {"reply": "Corrected."}, format="json")
+        self.assertEqual(
+            told.order_by("-timestamp").first().get_translated_verb(),
+            f"{name} changed their reply to Written warning.",
+        )
+
+        self.client.force_authenticate(user=self.hr_user)
+        inbox = self.client.get("/api/v1/notifications/notifications/list/all")
+        self.assertEqual(inbox.status_code, 200, inbox.content)
+        rows = inbox.data["results"] if isinstance(inbox.data, dict) else inbox.data
+        self.assertIn(f"{name} replied to Written warning.", [row["message"] for row in rows])
+
+    def test_hr_entering_a_paper_reply_is_not_told_about_it(self):
+        self.reply(
+            self.hr_user,
+            {"action": self.action.pk, "employee": self.employee.pk, "reply": "On paper."},
+        )
+        self.assertFalse(Notification.objects.filter(recipient=self.hr_user).exists())
 
     def test_list_shows_only_replies_the_caller_may_see(self):
         self.reply(self.user, {"action": self.action.pk, "reply": "Mine."})
