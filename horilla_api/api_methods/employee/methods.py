@@ -1,5 +1,8 @@
 import re
 
+from django.contrib.auth import get_user_model
+from django.utils.translation import gettext_lazy as _
+
 from base.methods import eval_validate
 from base.models import *
 from employee.models import *
@@ -52,3 +55,28 @@ def get_next_badge_id():
     except Exception as e:
         prefix = get_initial_prefix(None)["get_initial_prefix"]
     return prefix
+
+LAST_SUPERUSER = _(
+    "This is the last active superuser. Make someone else a superuser first, "
+    "or nobody will be able to manage the system."
+)
+
+
+def is_last_superuser(employee):
+    """
+    Whether removing or archiving ``employee`` would leave no active superuser.
+
+    Counted on login accounts, across every company: authentication reads
+    ``User.is_active``, and one superuser left in another company still has
+    the keys to this one. The HTMX views refuse this too; the API did not, and
+    a customer who deleted their own profile was locked out of the instance.
+    """
+    user = employee.employee_user_id
+    if user is None or not user.is_superuser or not user.is_active:
+        return False
+    return (
+        not get_user_model()
+        .objects.filter(is_superuser=True, is_active=True)
+        .exclude(pk=user.pk)
+        .exists()
+    )

@@ -12,7 +12,12 @@ from rest_framework.views import APIView
 from base.methods import get_next_month_same_date, get_nth_month_same_date
 from employee.models import Employee
 from horilla_api.api_methods.base.pagination import HorillaPageNumberPagination
-from payroll.component_library import library_rows, load_components
+from payroll.component_library import (
+    COMPONENT_LIBRARY,
+    EARNING,
+    library_rows,
+    load_components,
+)
 from payroll.methods.component_formula import (
     ComponentFormulaError,
     run_component_formula,
@@ -507,10 +512,28 @@ class ComponentLibraryView(APIView):
         return Response(rows, status=200)
 
     def post(self, request):
-        blocked = require_perm(request, "payroll.add_allowance")
-        if blocked:
-            return blocked
-        created = load_components(request.data.get("keys"))
+        # The library holds deductions as well as earnings, so adding only
+        # earnings must not be enough to create deductions. Ask for each kind
+        # the request would create; no keys means the whole library.
+        keys = request.data.get("keys")
+        wanted = set(keys) if keys else None
+        kinds = {
+            entry["kind"]
+            for entry in COMPONENT_LIBRARY
+            if wanted is None or entry["key"] in wanted
+        }
+        for kind in sorted(kinds):
+            blocked = require_perm(
+                request,
+                "payroll.add_allowance" if kind == EARNING else "payroll.add_deduction",
+            )
+            if blocked:
+                return blocked
+        if not kinds:
+            blocked = require_perm(request, "payroll.add_allowance")
+            if blocked:
+                return blocked
+        created = load_components(keys)
         return Response(
             [
                 {

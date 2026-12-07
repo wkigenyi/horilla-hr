@@ -3,6 +3,7 @@ horilla_api/api_views/offboarding/views.py
 """
 
 from django.contrib.auth.models import AnonymousUser
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 
 from base.methods import filtersubordinates
 from horilla_api.api_methods.base.pagination import HorillaPageNumberPagination
+from horilla_api.api_methods.employee.methods import LAST_SUPERUSER, is_last_superuser
 from horilla_api.api_serializers.offboarding.serializers import (
     EmployeeTaskSerializer,
     OffboardingEmployeeSerializer,
@@ -231,6 +233,39 @@ class OffboardingStageGetUpdateDeleteAPIView(APIView):
 
 
 # Offboarding Employee Views
+def _is_archived(stage):
+    return stage is not None and stage.type == "archived"
+
+
+def _sync_leaver(record, was_archived):
+    """
+    Archive the leaver, and take their login away, when they enter an archived
+    stage; give both back when they leave one.
+
+    The HTMX stage change does this. The API saved the new stage and nothing
+    else, so a leaver moved to "archived" here kept working credentials, and
+    the API's refresh tokens last 30 days. Authentication reads the login's
+    is_active, which only ``sync_login_access()`` mirrors from the employee.
+    """
+    archived = _is_archived(record.stage_id)
+    employee = record.employee_id
+    if archived == was_archived or employee is None:
+        return
+    if employee.is_active != (not archived):
+        employee.is_active = not archived
+        employee.save()
+    employee.sync_login_access()
+
+
+def _archives_last_superuser(employee, stage, was_archived):
+    return (
+        _is_archived(stage)
+        and not was_archived
+        and employee is not None
+        and is_last_superuser(employee)
+    )
+
+
 class OffboardingEmployeeGetCreateAPIView(APIView):
     permission_classes = [IsAuthenticated]
     filter_backends = [DjangoFilterBackend]
@@ -284,7 +319,13 @@ class OffboardingEmployeeGetCreateAPIView(APIView):
             data["stage_id_write"] = stage_id
         serializer = OffboardingEmployeeSerializer(data=data)
         if serializer.is_valid():
-            serializer.save()
+            stage = serializer.validated_data.get("stage_id")
+            employee = serializer.validated_data.get("employee_id")
+            if _archives_last_superuser(employee, stage, was_archived=False):
+                return Response({"error": LAST_SUPERUSER}, status=400)
+            with transaction.atomic():
+                record = serializer.save()
+                _sync_leaver(record, was_archived=False)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -304,11 +345,18 @@ class OffboardingEmployeeGetUpdateDeleteAPIView(APIView):
         employee = object_check(OffboardingEmployee, pk)
         if employee is None:
             return Response({"error": _("OffboardingEmployee not found")}, status=404)
+        was_archived = _is_archived(employee.stage_id)
         serializer = OffboardingEmployeeSerializer(
             employee, data=request.data, partial=True
         )
         if serializer.is_valid():
-            serializer.save()
+            stage = serializer.validated_data.get("stage_id", employee.stage_id)
+            leaver = serializer.validated_data.get("employee_id", employee.employee_id)
+            if _archives_last_superuser(leaver, stage, was_archived):
+                return Response({"error": LAST_SUPERUSER}, status=400)
+            with transaction.atomic():
+                record = serializer.save()
+                _sync_leaver(record, was_archived)
             return Response(serializer.data, status=200)
         return Response(serializer.errors, status=400)
 

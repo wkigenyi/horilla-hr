@@ -32,7 +32,11 @@ from horilla.decorators import check_manager
 from horilla.methods import get_accessibility_cache_key
 from horilla_api.api_decorators.base.decorators import permission_required
 from horilla_api.api_methods.base.pagination import HorillaPageNumberPagination
-from horilla_api.api_methods.employee.methods import get_next_badge_id
+from horilla_api.api_methods.employee.methods import (
+    LAST_SUPERUSER,
+    get_next_badge_id,
+    is_last_superuser,
+)
 from horilla_documents.models import Document, DocumentRequest
 from notifications.signals import notify
 
@@ -133,6 +137,17 @@ class EmployeeTypeAPIView(APIView):
             return Response({"error": _("Employee type not found")}, status=404)
         response, status_code = object_delete(EmployeeType, pk)
         return Response(response, status=status_code)
+
+
+
+def archive_flag(value):
+    """The URL's is_active, read as a boolean; None when it is neither."""
+    text = str(value).strip().lower()
+    if text in ("true", "1", "t", "yes"):
+        return True
+    if text in ("false", "0", "f", "no"):
+        return False
+    return None
 
 
 class EmployeeAPIView(APIView):
@@ -276,14 +291,27 @@ class EmployeeAPIView(APIView):
     def delete(self, request, pk):
         try:
             employee = Employee.objects.get(pk=pk)
+            if is_last_superuser(employee):
+                return Response(
+                    {"error": LAST_SUPERUSER}, status=status.HTTP_400_BAD_REQUEST
+                )
             employee.delete()
         except Employee.DoesNotExist:
             return Response(
                 {"error": _("Employee does not exist")},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        except ProtectedError as e:
-            return Response({"error": str(e)}, status=status.HTTP_204_NO_CONTENT)
+        except ProtectedError:
+            # Was a 204, so a delete that did nothing read as done.
+            return Response(
+                {
+                    "error": _(
+                        "This employee has records that keep them from being "
+                        "deleted, such as an active contract. Archive them instead."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -1212,20 +1240,30 @@ class EmployeeBulkArchiveView(APIView):
 
     @method_decorator(permission_required("employee.delete_employee"))
     def post(self, request, is_active):
-        ids = request.data.get("ids")
+        active = archive_flag(is_active)
+        if active is None:
+            return Response({"error": _("is_active must be true or false.")}, status=400)
+        ids = request.data.get("ids") or []
         error = []
         for employee_id in ids:
-            employee = Employee.objects.get(id=employee_id)
-            employee.is_active = is_active
+            employee = Employee.objects.filter(id=employee_id).first()
+            if employee is None:
+                continue
+            if not active and is_last_superuser(employee):
+                error.append({"employee": str(employee), "error": LAST_SUPERUSER})
+                continue
+            employee.is_active = active
             if employee.get_archive_condition() is False:
                 employee.save()
                 employee.sync_login_access()
-            error.append(
-                {
-                    "employee": str(employee),
-                    "error": _("Related model found for this employee. "),
-                }
-            )
+            else:
+                # Only the ones held back; this used to list every employee.
+                error.append(
+                    {
+                        "employee": str(employee),
+                        "error": _("Related model found for this employee. "),
+                    }
+                )
         return Response(error, status=200)
 
 
@@ -1234,8 +1272,19 @@ class EmployeeArchiveView(APIView):
 
     @method_decorator(permission_required("employee.delete_employee"))
     def post(self, request, id, is_active):
-        employee = Employee.objects.get(id=id)
-        employee.is_active = is_active
+        active = archive_flag(is_active)
+        if active is None:
+            return Response({"error": _("is_active must be true or false.")}, status=400)
+        # filter(), not get_object_or_404: the default manager hides archived
+        # employees, and un-archiving has to find them.
+        employee = Employee.objects.filter(id=id).first()
+        if employee is None:
+            return Response({"error": _("Employee does not exist")}, status=404)
+        if not active and is_last_superuser(employee):
+            return Response(
+                {"employee": str(employee), "error": LAST_SUPERUSER}, status=400
+            )
+        employee.is_active = active
         response = None
         if employee.get_archive_condition() is False:
             employee.save()

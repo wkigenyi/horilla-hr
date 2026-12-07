@@ -12,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from base.methods import filtersubordinates
+from base.methods import employees_in_scope, filtersubordinates
 from horilla.decorators import check_manager
 from horilla_api.api_methods.base.methods import reject_reason_from
 from horilla_api.api_methods.base.pagination import HorillaPageNumberPagination
@@ -1221,6 +1221,21 @@ class EmployeeAvailableLeaveTypeGetAPIView(APIView):
             raise serializers.ValidationError(e)
 
     def get(self, request, pk):
+        # Whose leave types: the caller's own, their reports', or anyone's for
+        # someone who may see leave balances or file a claim for another
+        # employee (the encashment claim form lists the types this returns).
+        # Checked before the lookup, so an unknown id answers the same as one
+        # the caller may not see.
+        if not (
+            request.user.has_perm("payroll.add_reimbursement")
+            or employees_in_scope(
+                request, [pk], "leave.view_availableleave", include_self=True
+            )
+        ):
+            return Response(
+                {"error": _("You do not have permission to perform this action.")},
+                status=403,
+            )
         employee = self.get_employee(pk)
         available_leave = employee.available_leave.all()
         leave_type_ids = available_leave.values_list("leave_type_id", flat=True)
