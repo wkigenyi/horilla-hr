@@ -17,6 +17,13 @@ from ohs.models import (
 )
 
 
+# A multipart request (any form with a file) that leaves out a boolean reads
+# it as false, so saving a workplace with its certificate used to archive it,
+# and archived records drop out of the lists. Nothing in the API archives OHS
+# records, so a record keeps the active flag the model gives it.
+READ_ONLY = ["is_active"]
+
+
 def _employee_brief(employee):
     if not employee:
         return None
@@ -32,6 +39,7 @@ class OshWorkplaceSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshWorkplace
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
 
 class OshEventSerializer(serializers.ModelSerializer):
@@ -46,6 +54,7 @@ class OshEventSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshEvent
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_employee_detail(self, obj):
         return _employee_brief(obj.employee)
@@ -58,6 +67,7 @@ class OshNotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshNotification
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
 
 class OshInvestigationSerializer(serializers.ModelSerializer):
@@ -66,6 +76,7 @@ class OshInvestigationSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshInvestigation
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_lead_detail(self, obj):
         return _employee_brief(obj.lead)
@@ -77,6 +88,7 @@ class OshCorrectiveActionSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshCorrectiveAction
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_owner_detail(self, obj):
         return _employee_brief(obj.owner)
@@ -86,6 +98,7 @@ class OshPolicySerializer(serializers.ModelSerializer):
     class Meta:
         model = OshPolicy
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
 
 class OshPolicyAcknowledgementSerializer(serializers.ModelSerializer):
@@ -94,6 +107,7 @@ class OshPolicyAcknowledgementSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshPolicyAcknowledgement
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_employee_detail(self, obj):
         return _employee_brief(obj.employee)
@@ -110,12 +124,14 @@ class OshSafetyCommitteeSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshSafetyCommittee
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
 
 class OshCommitteeMeetingSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshCommitteeMeeting
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
 
 class OshMedicalRecordSerializer(serializers.ModelSerializer):
@@ -124,6 +140,7 @@ class OshMedicalRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshMedicalRecord
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_employee_detail(self, obj):
         return _employee_brief(obj.employee)
@@ -135,6 +152,7 @@ class OshPpeAssignmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshPpeAssignment
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_employee_detail(self, obj):
         return _employee_brief(obj.employee)
@@ -146,6 +164,7 @@ class OshTrainingRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = OshTrainingRecord
         fields = "__all__"
+        read_only_fields = READ_ONLY
 
     def get_employee_detail(self, obj):
         return _employee_brief(obj.employee)

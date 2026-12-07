@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -41,6 +42,46 @@ class OhsApiTests(TestCase):
         response = self.client.get("/api/v1/ohs/workplaces/")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertGreaterEqual(response.data["count"], 1)
+
+    def test_workplace_with_certificate_stays_listed(self):
+        # The UI sends a form with a file as multipart and leaves is_active
+        # out. That must not archive the workplace and drop it from the list.
+        response = self.client.post(
+            "/api/v1/ohs/workplaces/",
+            {
+                "name": "Mubende Site",
+                "company_id": self.company.id,
+                "jurisdiction": "UG",
+                "certificate": SimpleUploadedFile(
+                    "certificate.pdf", b"%PDF-1.4 test", content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        created = OshWorkplace.objects.get(pk=response.data["id"])
+        self.assertTrue(created.is_active)
+
+        # Nor may an edit that uploads a new certificate archive it.
+        update = self.client.put(
+            f"/api/v1/ohs/workplaces/{created.pk}/",
+            {
+                "name": "Mubende Site",
+                "company_id": self.company.id,
+                "jurisdiction": "UG",
+                "certificate": SimpleUploadedFile(
+                    "renewed.pdf", b"%PDF-1.4 renewed", content_type="application/pdf"
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(update.status_code, 200, update.content)
+        created.refresh_from_db()
+        self.assertTrue(created.is_active)
+
+        listed = self.client.get("/api/v1/ohs/workplaces/")
+        names = [row["name"] for row in listed.data["results"]]
+        self.assertIn("Mubende Site", names)
 
     def test_create_event_and_notification(self):
         occurred = timezone.now() - timedelta(hours=2)
