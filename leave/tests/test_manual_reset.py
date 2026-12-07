@@ -3,7 +3,7 @@ scheduler runs in the ledger."""
 
 from datetime import date, timedelta
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 
@@ -189,6 +189,7 @@ class LedgerSourceTests(ManualResetTestBase):
         self.assertIsNone(row.get("source"))
 
 
+@tag("htmx")
 class ManualResetViewTests(ManualResetTestBase):
     def setUp(self):
         super().setUp()
@@ -356,6 +357,7 @@ class ManualResetUserAndNameTests(ManualResetTestBase):
         self.assertEqual(row["source"], "manual")
         self.assertEqual(row["by"], "no_employee_user")
 
+    @tag("htmx-security")
     def test_row_template_escapes_the_leave_type_name_for_javascript(self):
         from django.contrib.auth.context_processors import PermWrapper
         from django.template.loader import render_to_string

@@ -8,7 +8,7 @@ workspace whose company has no icon showed a broken image next to its name.
 
 import re
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.context_processors import company_icon_url
@@ -17,6 +17,7 @@ from horilla.testkit.factories import make_company, make_employee, make_user
 BROKEN = re.compile(r'<img[^>]*src="/404/"')
 
 
+@tag("htmx")
 class CompanyIconUrlTests(TestCase):
     def test_company_without_icon_gives_empty_string(self):
         company = make_company("No Logo Ltd")
@@ -28,6 +29,7 @@ class CompanyIconUrlTests(TestCase):
         self.assertTrue(company_icon_url(company).endswith("company/logo.png"))
 
 
+@tag("htmx")
 class SidebarWithoutCompanyIconTests(TestCase):
     @classmethod
     def setUpTestData(cls):

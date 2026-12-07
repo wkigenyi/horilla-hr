@@ -5,7 +5,7 @@ close its "Exporting..." dialog (static/index/index.js).
 """
 
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, tag
 
 from horilla.horilla_middlewares import ExportDownloadCookieMiddleware
 
@@ -15,6 +15,7 @@ def _run(response, **query):
     return ExportDownloadCookieMiddleware(lambda request: response)(request)
 
 
+@tag("htmx")
 class ExportDownloadCookieMiddlewareTests(SimpleTestCase):
     def test_attachment_with_token_sets_cookie(self):
         response = HttpResponse(b"data")

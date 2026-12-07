@@ -13,7 +13,7 @@ template has the same protection.
 import re
 
 from django.template.loader import render_to_string
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from base.models import Company, Department
 from recruitment.models import Candidate, JobPosition, Recruitment
@@ -25,6 +25,7 @@ def _script_blocks(html):
     return "\n".join(re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S))
 
 
+@tag("htmx-security")
 class SendMailModalXssTests(TestCase):
     def setUp(self):
         Company.objects.create(

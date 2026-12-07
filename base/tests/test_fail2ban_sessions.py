@@ -6,7 +6,7 @@ client that keeps failing a login is still banned.
 from unittest.mock import patch
 
 from django.contrib.sessions.models import Session
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 from django.urls import reverse
 
 from base import signals
@@ -32,6 +32,7 @@ class Fail2BanSessionTests(TestCase):
             self.assertEqual(self.client.get("/health/").status_code, 200)
         self.assertEqual(Session.objects.count(), 0)
 
+    @tag("htmx-security")
     def test_logged_out_pages_create_no_session(self):
         """
         login_required (function and class-based views) saved the page title
@@ -45,6 +46,7 @@ class Fail2BanSessionTests(TestCase):
             self.assertTemplateUsed(response, "login.html")
         self.assertEqual(Session.objects.count(), 0)
 
+    @tag("htmx-security")
     @override_settings(FAIL2BAN_MAX_RETRY=2, FAIL2BAN_BAN_TIME=300)
     @patch.object(signals, "FAIL2BAN_LOG_ENABLED", True)
     def test_repeated_failed_logins_are_still_banned(self):

@@ -6,7 +6,7 @@ fixed at creation, and the combination that silently taxed everyone at 0 —
 Python mode enabled with no code — was accepted at save time.
 """
 
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 
 from horilla.testkit import make_company, make_employee, make_user
 from payroll.forms.tax_forms import FilingStatusForm
@@ -30,6 +30,7 @@ class FilingStatusModeSwitchTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors.as_text())
         return form.save()
 
+    @tag("htmx")
     def test_mode_stays_editable_after_creation(self):
         """
         The reported "flow mistake": use_py was deleted from the form whenever
@@ -41,6 +42,7 @@ class FilingStatusModeSwitchTests(TestCase):
         instance = self._create_in_bracket_mode()
         self.assertIn("use_py", FilingStatusForm(instance=instance).fields)
 
+    @tag("htmx-port")
     def test_can_switch_to_python_mode_and_back(self):
         instance = self._create_in_bracket_mode()
         self.assertFalse(instance.use_py)
@@ -54,6 +56,7 @@ class FilingStatusModeSwitchTests(TestCase):
         self.assertTrue(back_to_brackets.is_valid(), back_to_brackets.errors.as_text())
         self.assertFalse(back_to_brackets.save().use_py)
 
+    @tag("htmx")
     def test_modal_does_not_carry_the_code_editor(self):
         """
         The rules — slabs, adjustments, formula — are edited on the filing
@@ -66,6 +69,7 @@ class FilingStatusModeSwitchTests(TestCase):
         self.assertNotIn("python_code", fields)
         self.assertNotIn("standard_deduction", fields)
 
+    @tag("htmx-port")
     def test_creating_in_python_mode_seeds_a_starter_formula(self):
         """
         python_code is not on this form, so a new Python-mode filing status
@@ -76,6 +80,7 @@ class FilingStatusModeSwitchTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors.as_text())
         self.assertEqual(form.save().python_code, federal_tax.CODE)
 
+    @tag("htmx-port")
     def test_creating_in_bracket_mode_stores_no_formula(self):
         form = FilingStatusForm(data=_data())
         self.assertTrue(form.is_valid(), form.errors.as_text())
@@ -83,6 +88,7 @@ class FilingStatusModeSwitchTests(TestCase):
 
 
 @override_settings(HORILLA_ALLOW_PYTHON_TAX_FORMULAS=True)
+@tag("htmx-security")
 class TestPyCodeEndpointTests(TestCase):
     """
     The built-in formula preview that replaces the onecompiler.com iframe.
@@ -152,6 +158,7 @@ class TestPyCodeEndpointTests(TestCase):
         self.assertIn("must be a number", response.json()["error"])
 
 
+@tag("htmx-port")
 class TaxBracketFormSetTests(TestCase):
     """
     The slab table validated as a set.
@@ -225,6 +232,7 @@ class TaxBracketFormSetTests(TestCase):
         self.assertTrue(formset.is_valid(), self._all_errors(formset))
 
 
+@tag("htmx-port")
 class SavingAnUnchangedSlabTableTests(TestCase):
     """Saving a slab table unchanged must pass; slabs that meet are not overlaps."""
 
@@ -314,6 +322,7 @@ class SavingAnUnchangedSlabTableTests(TestCase):
 
 
 @override_settings(HORILLA_ALLOW_PYTHON_TAX_FORMULAS=True)
+@tag("htmx-port")
 class FilingStatusTaxRulesFormTests(TestCase):
     def setUp(self):
         from payroll.models.models import FilingStatus

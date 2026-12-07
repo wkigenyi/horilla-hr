@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -52,6 +52,7 @@ class OnePerCompanyTests(Fixture):
         self.assertEqual(PayPeriodSettings.for_company(self.company_a).start_day, 20)
         self.assertEqual(PayPeriodSettings.for_company(self.company_b).start_day, 10)
 
+    @tag("htmx")
     def test_companies_with_a_pay_period_stay_listed_but_cannot_be_picked(self):
         PayPeriodSettings.objects.create(company_id=self.company_a, cycle_start_day=15)
         form = PayPeriodSettingsForm(with_company=True)
@@ -71,6 +72,7 @@ class OnePerCompanyTests(Fixture):
         self.assertFalse(bad.is_valid())
         self.assertIn("company_id", bad.errors)
 
+    @tag("htmx")
     def test_a_rows_own_company_is_not_taken_when_editing(self):
         row = PayPeriodSettings.objects.create(
             company_id=self.company_a, cycle_start_day=15
@@ -78,6 +80,7 @@ class OnePerCompanyTests(Fixture):
         form = PayPeriodSettingsForm(instance=row, with_company=True)
         self.assertNotIn(self.company_a.pk, form.taken_company_ids)
 
+    @tag("htmx")
     def test_a_company_must_be_chosen(self):
         form = PayPeriodSettingsForm(with_company=True)
         self.assertTrue(form.fields["company_id"].required)
@@ -89,6 +92,7 @@ class OnePerCompanyTests(Fixture):
 
 
 class SettingsFormTests(Fixture):
+    @tag("htmx-port")
     def test_creating_for_a_company_stores_its_own_row(self):
         url = reverse("pay-period-settings") + "?modal=1&then=list&new=1"
         response = self.post_modal(
@@ -103,6 +107,7 @@ class SettingsFormTests(Fixture):
         row = PayPeriodSettings.objects.entire().get(company_id=self.company_b)
         self.assertEqual((row.cycle_start_day, row.pay_day_of_month), (15, 5))
 
+    @tag("htmx-port")
     def test_a_second_row_for_the_same_company_is_refused(self):
         PayPeriodSettings.objects.create(company_id=self.company_b, cycle_start_day=1)
         url = reverse("pay-period-settings") + "?modal=1&then=list&new=1"
@@ -122,6 +127,7 @@ class SettingsFormTests(Fixture):
             1,
         )
 
+    @tag("htmx-port")
     def test_editing_a_row_from_the_list(self):
         row = PayPeriodSettings.objects.create(
             company_id=self.company_a, cycle_start_day=1
@@ -140,6 +146,7 @@ class SettingsFormTests(Fixture):
         row.refresh_from_db()
         self.assertEqual(row.cycle_start_day, 20)
 
+    @tag("htmx")
     def test_the_wizards_dialog_makes_the_users_own_company_a_row_not_the_shared_one(
         self,
     ):
@@ -151,6 +158,7 @@ class SettingsFormTests(Fixture):
         own = PayPeriodSettings.objects.entire().get(company_id=self.company_a)
         self.assertEqual(own.cycle_start_day, 25)
 
+    @tag("htmx")
     def test_opening_the_wizards_dialog_starts_from_the_setting_in_force(self):
         PayPeriodSettings.objects.create(cycle_start_day=10, pay_day_of_month=7)
         html = self.client.get(
@@ -167,6 +175,7 @@ class SettingsFormTests(Fixture):
 
 
 class DeleteTests(Fixture):
+    @tag("htmx-port")
     def test_deleting_a_row_removes_it_and_the_company_falls_back(self):
         PayPeriodSettings.objects.create(cycle_start_day=10)
         row = PayPeriodSettings.objects.create(
@@ -178,6 +187,7 @@ class DeleteTests(Fixture):
         self.assertFalse(PayPeriodSettings.objects.entire().filter(pk=row.pk).exists())
         self.assertEqual(PayPeriodSettings.for_company(self.company_a).start_day, 10)
 
+    @tag("htmx")
     def test_a_get_does_not_delete(self):
         row = PayPeriodSettings.objects.create(
             company_id=self.company_a, cycle_start_day=20
@@ -189,6 +199,7 @@ class DeleteTests(Fixture):
 
 
 class AutoGenerateTests(Fixture):
+    @tag("htmx-port")
     def test_the_form_saves_the_auto_generate_choice(self):
         url = reverse("pay-period-settings") + "?modal=1&then=list&new=1"
         self.post_modal(
@@ -291,6 +302,7 @@ class NoDuplicateRunTests(Fixture):
             scheduler.generate_pay_period_payslips(date(2026, 11, 1))
         self.assertEqual(run.call_count, 2)
 
+    @tag("htmx-port")
     def test_the_manual_run_generates_the_last_completed_period(self):
         from datetime import date
         from unittest.mock import patch
@@ -306,6 +318,7 @@ class NoDuplicateRunTests(Fixture):
         start, end = self.row.last_completed_period(date.today())
         self.assertEqual(run.call_args.args[1:], (start, end))
 
+    @tag("htmx")
     def test_a_get_does_not_run_it(self):
         from unittest.mock import patch
 

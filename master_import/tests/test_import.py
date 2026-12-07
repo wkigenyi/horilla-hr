@@ -2,7 +2,7 @@ import io
 
 import pandas as pd
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Company, Department, JobPosition, JobRole
@@ -228,6 +228,7 @@ class WizardTests(TestCase):
             {"dataset": "employees", "file": sheet(rows)},
         )
 
+    @tag("htmx")
     def test_the_first_step_lists_the_datasets_and_offers_a_template(self):
         response = self.client.get(reverse("master-import"))
         self.assertContains(response, "Employees")
@@ -236,6 +237,7 @@ class WizardTests(TestCase):
             response, reverse("master-import-template", args=["employees"])
         )
 
+    @tag("htmx")
     def test_the_template_is_a_sheet_with_every_field_as_a_column(self):
         response = self.client.get(
             reverse("master-import-template", args=["employees"])
@@ -243,6 +245,7 @@ class WizardTests(TestCase):
         frame = pd.read_excel(io.BytesIO(response.content))
         self.assertEqual(list(frame.columns), [f.key for f in EMPLOYEES.fields])
 
+    @tag("htmx")
     def test_an_upload_makes_a_job_and_goes_to_matching(self):
         response = self.upload([GOOD])
         job = ImportJob.objects.get()
@@ -250,6 +253,7 @@ class WizardTests(TestCase):
         self.assertEqual(job.row_count, 1)
         self.assertEqual(job.mapping["Badge ID"], "Employee ID")
 
+    @tag("htmx")
     def test_a_file_that_is_not_a_sheet_is_refused(self):
         response = self.client.post(
             reverse("master-import-upload"),
@@ -265,6 +269,7 @@ class WizardTests(TestCase):
             {f"map__{k}": v for k, v in job.mapping.items()},
         )
 
+    @tag("htmx")
     def test_matching_moves_on_to_the_review_page(self):
         self.upload([GOOD])
         job = ImportJob.objects.get()
@@ -272,6 +277,7 @@ class WizardTests(TestCase):
             self.match(job), reverse("master-import-review", args=[job.pk])
         )
 
+    @tag("htmx")
     def test_matching_without_the_required_fields_stays_put(self):
         self.upload([GOOD])
         job = ImportJob.objects.get()
@@ -283,6 +289,7 @@ class WizardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Still to match")
 
+    @tag("htmx")
     def test_the_check_answers_with_tabs_of_editable_records(self):
         self.upload([GOOD, {**GOOD, "Employee ID": "E-2", "Work Email": "bad"}])
         job = ImportJob.objects.get()
@@ -303,6 +310,7 @@ class WizardTests(TestCase):
         )
         self.assertEqual(progress.json()["percent"], 100)
 
+    @tag("htmx")
     def test_a_dropdown_offers_database_values_and_the_sheets_own(self):
         Department.objects.create(department="Operations")
         self.upload(
@@ -324,6 +332,7 @@ class WizardTests(TestCase):
         for name in ("Operations", "Engineering", "Brand New"):
             self.assertIn(f'<option value="{name}"', html)
 
+    @tag("htmx")
     def test_fixing_an_error_on_the_review_page_makes_the_row_valid(self):
         self.upload([GOOD, {**GOOD, "Employee ID": "E-2", "Work Email": "bad"}])
         job = ImportJob.objects.get()
@@ -339,6 +348,7 @@ class WizardTests(TestCase):
         data = self.client.post(reverse("master-import-check", args=[job.pk])).json()
         self.assertEqual((data["valid"], data["error_count"]), (2, 0))
 
+    @tag("htmx")
     def test_running_the_import_writes_people_company_department_and_bank(self):
         self.upload([GOOD, {**GOOD, "Employee ID": "E-2", "Work Email": "bad"}])
         job = ImportJob.objects.get()
@@ -376,6 +386,7 @@ class WizardTests(TestCase):
             content_type="application/json",
         )
 
+    @tag("htmx")
     def test_a_skipped_record_is_left_out_of_the_check_and_the_import(self):
         self.upload(
             [GOOD, {**GOOD, "Employee ID": "E-2", "Work Email": "two@acme.test"}]
@@ -398,6 +409,7 @@ class WizardTests(TestCase):
         self.assertEqual(job.summary["skipped"], 1)
         self.assertEqual(job.summary["imported"], 1)
 
+    @tag("htmx")
     def test_a_skipped_record_can_be_put_back(self):
         self.upload(
             [GOOD, {**GOOD, "Employee ID": "E-2", "Work Email": "two@acme.test"}]
@@ -411,6 +423,7 @@ class WizardTests(TestCase):
         data = self.client.post(reverse("master-import-check", args=[job.pk])).json()
         self.assertEqual(data["valid"], 2)
 
+    @tag("htmx")
     def test_valid_error_and_skipped_records_can_be_downloaded(self):
         self.upload(
             [
@@ -448,6 +461,7 @@ class WizardTests(TestCase):
             404,
         )
 
+    @tag("htmx")
     def test_corrected_rows_are_imported(self):
         self.upload([{**GOOD, "Work Email": "bad"}])
         job = ImportJob.objects.get()
@@ -464,6 +478,7 @@ class WizardTests(TestCase):
             .exists()
         )
 
+    @tag("htmx")
     def test_the_summary_lists_errors_and_offers_the_error_file(self):
         self.upload([{**GOOD, "Work Email": "bad"}])
         job = ImportJob.objects.get()
@@ -476,6 +491,7 @@ class WizardTests(TestCase):
         self.assertIn("Errors", frame.columns)
         self.assertEqual(frame.loc[0, "Row"], 2)
 
+    @tag("htmx")
     def test_a_finished_import_cannot_be_run_twice(self):
         self.upload([GOOD])
         job = ImportJob.objects.get()
@@ -485,12 +501,14 @@ class WizardTests(TestCase):
         self.client.post(reverse("master-import-run", args=[job.pk]))
         self.assertEqual(Employee.objects.entire().filter(badge_id="E-1").count(), 1)
 
+    @tag("htmx")
     def test_history_lists_the_import(self):
         self.upload([GOOD])
         self.assertContains(
             self.client.get(reverse("master-import-history")), "people.xlsx"
         )
 
+    @tag("htmx-security")
     def test_someone_without_permission_cannot_import(self):
         other = make_user("plain")
         make_employee(company=make_company("Co"), email="plain@co.test", user=other)
@@ -502,6 +520,7 @@ class WizardTests(TestCase):
         self.assertEqual(ImportJob.objects.count(), 0)
         self.assertEqual(response.status_code, 302)
 
+    @tag("htmx-security")
     def test_another_user_cannot_open_the_job(self):
         self.upload([GOOD])
         job = ImportJob.objects.get()
@@ -514,6 +533,7 @@ class WizardTests(TestCase):
         )
 
 
+@tag("htmx")
 class UpdateModeTests(TestCase):
     """Bulk update: people found by a key, only what the sheet fills in is changed."""
 
@@ -750,6 +770,7 @@ class UpdateModeTests(TestCase):
         self.assertIn("already has this Badge ID", data["html"])
 
 
+@tag("htmx")
 class SalaryStructureColumnTests(TestCase):
     """The Salary Structure column puts a structure on the person's contract."""
 
@@ -914,6 +935,7 @@ class SalaryStructureColumnTests(TestCase):
         self.assertIn("no contract", data["html"])
 
 
+@tag("htmx-security")
 class CompanyScopeTests(TestCase):
     """Importing company by company and across all companies, with names that repeat."""
 
@@ -1143,6 +1165,7 @@ class CompanyScopeTests(TestCase):
         self.assertEqual(self.company_of("M-1"), self.a)
 
 
+@tag("htmx")
 class SameNameAcrossCompaniesTests(TestCase):
     """Records that share a name in different companies must resolve to their own company's."""
 
@@ -1302,6 +1325,7 @@ class SameNameAcrossCompaniesTests(TestCase):
         self.assertEqual(result.will_create["job_positions"], [])
 
 
+@tag("htmx")
 class AssignedLeaveTests(TestCase):
     """Importing leave balances: Badge ID, Leave Type and days, nothing more."""
 
@@ -1587,6 +1611,7 @@ class AssignedLeaveTests(TestCase):
         self.assertIn("Updated through Master Data Import", labels)
 
 
+@tag("htmx")
 class AssetAllocationTests(TestCase):
     """Giving assets to employees; the asset, category and batch are made when new."""
 
@@ -1862,6 +1887,7 @@ class AssetAllocationTests(TestCase):
         )
 
 
+@tag("htmx")
 class AssetsDatasetTests(TestCase):
     """The asset register: new, update and both, with no employee involved."""
 
@@ -1990,6 +2016,7 @@ class AssetsDatasetTests(TestCase):
         )
 
 
+@tag("htmx-security")
 class AccessTests(TestCase):
     """Who may import, update, and see whose import."""
 

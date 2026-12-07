@@ -13,7 +13,7 @@ displayed it.
 from datetime import date
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from horilla.testkit import make_company, make_employee, make_user
 from payroll.models.models import Contract
@@ -197,6 +197,7 @@ class MonthlyPayslipHasNoHoursTests(TestCase):
         self.assertIsNone(data.get("ot_hours_label"))
 
 
+@tag("htmx")
 class TheRenderedPayslipTests(TestCase):
     """
     Asserted against the template that actually renders.

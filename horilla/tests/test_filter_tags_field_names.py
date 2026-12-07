@@ -6,7 +6,7 @@ part of the script.
 """
 
 from django.template.loader import render_to_string
-from django.test import TestCase
+from django.test import TestCase, tag
 
 HOSTILE_NAMES = [
     "${alert(document.domain)}",
@@ -26,11 +26,13 @@ def render(names):
 
 
 class FilterTagFieldNameTests(TestCase):
+    @tag("htmx")
     def test_a_normal_field_name_is_unchanged(self):
         out = render(["employee_id__icontains"])
         self.assertIn('data-x-field="employee_id__icontains"', out)
         self.assertIn('"employee_id__icontains")}', out)
 
+    @tag("htmx-security")
     def test_field_names_cannot_add_script_syntax(self):
         baseline = render(["employee_id__icontains"])
         for name in HOSTILE_NAMES:

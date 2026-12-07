@@ -15,13 +15,14 @@ endpoint later does with the file.
 
 from django.core import serializers
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from base.models import Company, Department
 from recruitment.models import Candidate, JobPosition, Recruitment
 
 
+@tag("htmx-security")
 class SurveyAttachmentExtensionTests(TestCase):
     def setUp(self):
         company = Company.objects.create(

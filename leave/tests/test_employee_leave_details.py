@@ -9,13 +9,14 @@ leaving the forecast silently out of the reported balance.
 
 from datetime import date, timedelta
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
 from leave.models import AvailableLeave, LeaveType
 
 
+@tag("htmx")
 class EmployeeLeaveDetailsForecastTests(TestCase):
     @classmethod
     def setUpTestData(cls):

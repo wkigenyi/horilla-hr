@@ -8,7 +8,7 @@ Employee-initiated cancellation of resignation letters.
 from datetime import date, timedelta
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.horilla_middlewares import set_selected_company
@@ -84,6 +84,7 @@ class ResignationCancellationTests(TestCase):
     def _status(self, letter):
         return ResignationLetter.objects.get(pk=letter.pk).status
 
+    @tag("htmx")
     def test_get_shows_reason_modal_and_changes_nothing(self):
         for status in ("requested", "approved"):
             ResignationLetter.objects.filter(employee_id=self.employee).delete()
@@ -93,6 +94,7 @@ class ResignationCancellationTests(TestCase):
             self.assertContains(response, "cancel_reason")
             self.assertEqual(self._status(letter), status)
 
+    @tag("htmx")
     def test_requested_is_cancelled_directly(self):
         letter = self._letter("requested")
         self._cancel(letter, cancel_reason="Found a better fit here")
@@ -100,6 +102,7 @@ class ResignationCancellationTests(TestCase):
         self.assertEqual(letter.status, "cancelled")
         self.assertEqual(letter.cancel_reason, "Found a better fit here")
 
+    @tag("htmx")
     def test_reason_is_required(self):
         for status in ("requested", "approved"):
             ResignationLetter.objects.filter(employee_id=self.employee).delete()
@@ -107,6 +110,7 @@ class ResignationCancellationTests(TestCase):
             self._cancel(letter, cancel_reason="   ")
             self.assertEqual(self._status(letter), status)
 
+    @tag("htmx")
     def test_approved_becomes_cancellation_requested(self):
         letter = self._letter("approved")
         self._cancel(letter, cancel_reason="Changed my mind")
@@ -114,6 +118,7 @@ class ResignationCancellationTests(TestCase):
         self.assertEqual(letter.status, "cancellation_requested")
         self.assertEqual(letter.cancel_reason, "Changed my mind")
 
+    @tag("htmx")
     def test_duplicate_cancellation_request_is_refused(self):
         letter = self._letter("approved")
         self._cancel(letter, cancel_reason="first")
@@ -122,6 +127,7 @@ class ResignationCancellationTests(TestCase):
         self.assertEqual(letter.status, "cancellation_requested")
         self.assertEqual(letter.cancel_reason, "first")
 
+    @tag("htmx")
     def test_manager_approves_cancellation(self):
         letter = self._letter("cancellation_requested")
         self.assertEqual(self._decide(letter, "approve", method="get").status_code, 405)
@@ -129,16 +135,19 @@ class ResignationCancellationTests(TestCase):
         self._decide(letter, "approve")
         self.assertEqual(self._status(letter), "cancelled")
 
+    @tag("htmx")
     def test_manager_rejects_cancellation(self):
         letter = self._letter("cancellation_requested")
         self._decide(letter, "reject")
         self.assertEqual(self._status(letter), "approved")
 
+    @tag("htmx-security")
     def test_cannot_cancel_someone_elses_request(self):
         letter = self._letter("requested", employee=self.other)
         self._cancel(letter, cancel_reason="nope")
         self.assertEqual(self._status(letter), "requested")
 
+    @tag("htmx")
     def test_cancelled_and_rejected_cannot_be_cancelled(self):
         for status in ("cancelled", "rejected"):
             ResignationLetter.objects.filter(employee_id=self.employee).delete()
@@ -146,6 +155,7 @@ class ResignationCancellationTests(TestCase):
             self._cancel(letter, cancel_reason="nope")
             self.assertEqual(self._status(letter), status)
 
+    @tag("htmx")
     def test_cancel_and_edit_actions_disabled_when_not_applicable(self):
         for status, shown in (
             ("requested", True),
@@ -178,11 +188,13 @@ class ResignationCancellationTests(TestCase):
                 status,
             )
 
+    @tag("htmx-security")
     def test_unauthorized_user_cannot_decide(self):
         letter = self._letter("cancellation_requested")
         self._decide(letter, "approve", user=self.other_user)
         self.assertEqual(self._status(letter), "cancellation_requested")
 
+    @tag("htmx-security")
     def test_requester_cannot_decide_own_cancellation(self):
         self.user.user_permissions.add(
             Permission.objects.get(codename="change_resignationletter")
@@ -191,11 +203,13 @@ class ResignationCancellationTests(TestCase):
         self._decide(letter, "approve", user=self.user)
         self.assertEqual(self._status(letter), "cancellation_requested")
 
+    @tag("htmx")
     def test_decision_needs_pending_cancellation(self):
         letter = self._letter("approved")
         self._decide(letter, "approve")
         self.assertEqual(self._status(letter), "approved")
 
+    @tag("htmx")
     def test_approving_cancellation_removes_offboarding_record(self):
         off = Offboarding.objects.create(
             title="Exits", description="d", company_id=self.company
@@ -211,6 +225,7 @@ class ResignationCancellationTests(TestCase):
             OffboardingEmployee.objects.filter(employee_id=self.employee).exists()
         )
 
+    @tag("htmx")
     def test_rejecting_cancellation_keeps_offboarding_record(self):
         off = Offboarding.objects.create(
             title="Exits", description="d", company_id=self.company
@@ -226,6 +241,7 @@ class ResignationCancellationTests(TestCase):
             OffboardingEmployee.objects.filter(employee_id=self.employee).exists()
         )
 
+    @tag("htmx")
     def test_existing_approve_and_reject_still_work(self):
         off = Offboarding.objects.create(
             title="Exits", description="d", company_id=self.company
@@ -258,6 +274,7 @@ class ResignationCancellationTests(TestCase):
         self.assertEqual(reject.status, "rejected")
         self.assertEqual(reject.reject_reason, "No")
 
+    @tag("htmx")
     def test_update_status_refuses_pending_cancellation(self):
         letter = self._letter("cancellation_requested")
         self.client.force_login(self.manager_user)
@@ -268,6 +285,7 @@ class ResignationCancellationTests(TestCase):
         )
         self.assertEqual(self._status(letter), "cancellation_requested")
 
+    @tag("htmx")
     def test_cancel_button_only_in_employee_tab(self):
         from django.template.loader import render_to_string
 

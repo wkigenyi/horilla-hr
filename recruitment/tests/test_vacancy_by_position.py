@@ -3,7 +3,7 @@
 from datetime import date
 
 from django.http import QueryDict
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Department, JobPosition
@@ -69,6 +69,7 @@ class AvailableVacancyTests(Fixture):
         self.assertEqual(self.position.available_vacancies(), 0)
 
 
+@tag("htmx-port")
 class FormCheckTests(Fixture):
     def form(self, vacancy, positions=None, instance=None):
         data = QueryDict(mutable=True)
@@ -114,6 +115,7 @@ class EndpointTests(Fixture):
         self.client.force_login(self.user)
         self.url = reverse("recruitment-position-vacancy")
 
+    @tag("htmx")
     def test_it_reports_what_is_free_and_how_it_was_worked_out(self):
         self.position.headcount = 4
         self.position.save()
@@ -126,6 +128,7 @@ class EndpointTests(Fixture):
             {"id": self.position.pk, "name": "Clerk", "department": "Ops", "applied": 0, "selected": 0, "headcount": 4, "filled": 1, "open": 1, "available": 2},
         )
 
+    @tag("htmx")
     def test_it_counts_who_applied_and_who_was_selected_for_a_recruitment(self):
         from horilla.testkit.factories import make_candidate
 
@@ -141,10 +144,12 @@ class EndpointTests(Fixture):
         fresh = self.client.get(self.url, {"open_positions": [self.position.pk]}).json()["positions"][0]
         self.assertEqual((fresh["applied"], fresh["selected"]), (0, 0))
 
+    @tag("htmx")
     def test_it_says_nothing_is_limited_when_there_is_no_headcount(self):
         data = self.client.get(self.url, {"open_positions": [self.position.pk]}).json()
         self.assertIsNone(data["available"])
 
+    @tag("htmx-security")
     def test_it_is_for_people_who_can_add_or_change_recruitments(self):
         self.client.logout()
         plain = make_user("plainvac")
@@ -153,6 +158,7 @@ class EndpointTests(Fixture):
         self.assertEqual(self.client.get(self.url, {"open_positions": [self.position.pk]}).status_code, 403)
 
 
+@tag("htmx")
 class JobPositionFormTests(Fixture):
     def test_the_headcount_is_on_the_job_position_form(self):
         from base.forms import JobPositionForm
@@ -160,6 +166,7 @@ class JobPositionFormTests(Fixture):
         self.assertIn("headcount", JobPositionForm().fields)
 
 
+@tag("htmx")
 class RecruitmentFormPageTests(Fixture):
     def test_the_add_form_carries_the_vacancy_lookup(self):
         user = make_user("vacform", is_superuser=True)
@@ -170,6 +177,7 @@ class RecruitmentFormPageTests(Fixture):
         self.assertContains(response, "data-vacancy-text")
 
 
+@tag("htmx")
 class MultiPositionWizardTests(Fixture):
     """The create form takes several job positions, with a vacancy line for each."""
 
@@ -559,6 +567,7 @@ class VacancyProgressTests(Fixture):
         self.assertEqual(rows["Analyst"]["over"], 0)
         self.assertEqual((progress["over"], progress["positions_over"], progress["state"]), (2, 1, "over"))
 
+    @tag("htmx")
     def test_the_indicator_can_be_loaded_again_on_its_own_with_current_figures(self):
         """After candidates are selected or moved the bar is fetched again and shows the new count."""
         user = make_user("refreshadmin", is_superuser=True)
@@ -573,6 +582,7 @@ class VacancyProgressTests(Fixture):
         self.assertIn("1 / 2", html)
         self.assertIn(f'data-refresh-url="{url}"', html)
 
+    @tag("htmx")
     def test_the_indicator_closes_every_element_it_opens(self):
         """An unclosed element would swallow the nav's action buttons into the title."""
         from django.template.loader import render_to_string
@@ -589,6 +599,7 @@ class VacancyProgressTests(Fixture):
         recruitment.set_vacancy_lines({self.position: None})
         self.assertEqual(recruitment.vacancy_progress()["state"], "none")
 
+    @tag("htmx")
     def test_the_pipeline_tab_shows_the_indicator_and_the_popover(self):
         user = make_user("progadmin", is_superuser=True)
         make_employee(company=self.company, email="progadmin@prog.horilla", user=user)

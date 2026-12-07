@@ -10,7 +10,7 @@ import json
 from datetime import date, timedelta
 
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance
@@ -68,12 +68,14 @@ class ManagerScopeTests(TestCase):
 
     # -- validate one -------------------------------------------------------
 
+    @tag("htmx-port")
     def test_manager_validates_their_own_report(self):
         self._client("mgr_a").get(
             reverse("validate-this-attendance", args=[self.att_a.pk])
         )
         self.assertTrue(self._fresh(self.att_a).attendance_validated)
 
+    @tag("htmx-port")
     def test_manager_cannot_validate_someone_elses_report(self):
         self._client("mgr_a").get(
             reverse("validate-this-attendance", args=[self.att_b.pk])
@@ -82,6 +84,7 @@ class ManagerScopeTests(TestCase):
 
     # -- validate many ------------------------------------------------------
 
+    @tag("htmx-security")
     def test_bulk_validate_skips_records_outside_the_managers_reports(self):
         self._client("mgr_a").post(
             reverse("validate-bulk-attendance"),
@@ -92,14 +95,17 @@ class ManagerScopeTests(TestCase):
 
     # -- approve overtime ---------------------------------------------------
 
+    @tag("htmx-port")
     def test_manager_approves_their_own_reports_overtime(self):
         self._client("mgr_a").get(reverse("approve-overtime", args=[self.att_a.pk]))
         self.assertTrue(self._fresh(self.att_a).attendance_overtime_approve)
 
+    @tag("htmx-port")
     def test_manager_cannot_approve_someone_elses_reports_overtime(self):
         self._client("mgr_a").get(reverse("approve-overtime", args=[self.att_b.pk]))
         self.assertFalse(self._fresh(self.att_b).attendance_overtime_approve)
 
+    @tag("htmx-security")
     def test_bulk_overtime_skips_records_outside_the_managers_reports(self):
         self._client("mgr_a").post(
             reverse("approve-bulk-overtime"),
@@ -110,6 +116,7 @@ class ManagerScopeTests(TestCase):
 
     # -- the permission still covers everyone ----------------------------------
 
+    @tag("htmx-security")
     def test_change_attendance_permission_covers_every_employee(self):
         mgr = self.users["mgr_a"]
         mgr.user_permissions.add(Permission.objects.get(codename="change_attendance"))

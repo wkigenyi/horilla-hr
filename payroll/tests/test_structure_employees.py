@@ -12,7 +12,7 @@ Both are now refused rather than offered.
 """
 
 from django.http import QueryDict
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from horilla.testkit import make_company, make_employee
 from payroll.forms.component_forms import SalaryStructureForm
@@ -100,6 +100,7 @@ class AssignableEmployeeTests(TestCase):
         self.assertEqual(listed.count(employee), 1)
 
 
+@tag("htmx-port")
 class StructureFormEmployeeTests(TestCase):
     def setUp(self):
         self.company = make_company("Form Co")
@@ -247,6 +248,7 @@ class MissingBasicWarningTests(TestCase):
         self.assertEqual(self.structure.employees_missing_basic, 1)
         self.assertTrue(list(self._rows().values())[0]["no_basic"])
 
+    @tag("htmx")
     def test_the_warning_reaches_the_page(self):
         from django.urls import reverse
 
@@ -266,6 +268,7 @@ class MissingBasicWarningTests(TestCase):
         self.assertIn("is-warned", panel)
 
 
+@tag("htmx")
 class EmployeesTabLoadsOnDemandTests(TestCase):
     """
     The one panel whose cost scales with the company: a contract and a
@@ -394,6 +397,7 @@ class HourlyContractBasicTests(TestCase):
         self.assertEqual(self.structure.employees_missing_basic, flagged)
         self.assertEqual(flagged, 1)
 
+    @tag("htmx")
     def test_the_panel_explains_how_hourly_basic_is_worked_out(self):
         """
         It is the one wage type whose basic pay is not a figure anyone typed
@@ -420,6 +424,7 @@ class HourlyContractBasicTests(TestCase):
         self.assertIn("takes priority", panel)
         self.assertIn("rate × regular hours", panel)
 
+    @tag("htmx")
     def test_the_hint_is_absent_when_nobody_is_paid_hourly(self):
         """A note about hourly pay on a wholly monthly structure is noise."""
         from django.urls import reverse
@@ -519,6 +524,7 @@ class EmployeeSortingTests(TestCase):
         names = [str(row["employee"]) for row in self.structure.employee_rows]
         self.assertEqual(names, sorted(names))
 
+    @tag("htmx")
     def test_the_order_holds_without_javascript(self):
         """
         The panel offers other orders on its column headings, but the one that
@@ -551,16 +557,19 @@ class EmployeeSortingTests(TestCase):
             if f'data-emp-sort="{key}"' in panel
         ], panel
 
+    @tag("htmx")
     def test_gross_up_shows_neither_the_wage_nor_the_ctc_column(self):
         keys, panel = self._headers("gross_up")
         self.assertEqual(keys, ["basic"])
         self.assertNotIn("Monthly CTC</", panel)
 
+    @tag("htmx")
     def test_ctc_down_shows_the_ctc_but_not_the_wage_column(self):
         keys, panel = self._headers("ctc_down")
         self.assertEqual(keys, ["pay", "basic"])
         self.assertNotIn(">Wage<", panel.replace(" ", "").replace("\n", ""))
 
+    @tag("htmx")
     def test_every_row_carries_what_it_is_sorted_by(self):
         """A row missing a sort key would silently fall to one end."""
         from django.urls import reverse
@@ -580,6 +589,7 @@ class EmployeeSortingTests(TestCase):
             self.assertEqual(panel.count(key), 2, key)
 
 
+@tag("htmx")
 class ContractLinkTests(TestCase):
     """
     Getting from a row to the contract behind it.

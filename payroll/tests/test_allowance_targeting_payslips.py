@@ -8,7 +8,7 @@ for all four, so what is asserted is what each person is actually paid.
 
 from datetime import date
 
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from base.models import Department, JobPosition, JobRole
 from employee.models import Employee
@@ -140,6 +140,7 @@ class WhoIsPaidWhatTests(TargetingFixture):
         self.assertNotIn("Dept Sales", self._paid(self.old_sales))
 
 
+@tag("htmx")
 class TableShowsWhatPayrollPaysTests(TargetingFixture):
     """The applies table lists the same people payroll will pay, in every mode."""
 
@@ -272,6 +273,7 @@ class DeductionTargetingTests(TargetingFixture):
         info.save()
         self.assertIn("Pre Dept", self._taken(self.new_support))
 
+    @tag("htmx-port")
     def test_the_form_saves_a_department_deduction_and_the_table_lists_its_members(
         self,
     ):
@@ -315,6 +317,7 @@ class DeductionTargetingTests(TargetingFixture):
         self.assertIn("Pay Support", body)
         self.assertNotIn("Pay Sales", body)
 
+    @tag("htmx-port")
     def test_only_selected_with_nobody_chosen_applies_to_nobody(self):
         from django.urls import reverse
 
@@ -364,6 +367,7 @@ class ReadOnlyListsShowGroupsTests(TargetingFixture):
         )
         self.assertEqual(row["source"], "group")
 
+    @tag("htmx")
     def test_the_employee_tab_lists_it_for_members_only(self):
         from django.urls import reverse
 
@@ -382,6 +386,7 @@ class ReadOnlyListsShowGroupsTests(TargetingFixture):
         self.assertIn("Listed Dept Pay", member.content.decode())
         self.assertNotIn("Listed Dept Pay", outsider.content.decode())
 
+    @tag("htmx")
     def test_the_allocations_tab_lists_it_for_members_only(self):
         from django.urls import reverse
 

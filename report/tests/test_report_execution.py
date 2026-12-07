@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from django.apps import apps
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from horilla.testkit.company import clear_selected_company
 from horilla.testkit.factories import (
@@ -627,6 +627,7 @@ class AsyncExportScopingTests(TestCase):
         self.assertEqual(seen.get("selected"), company.id)
         self.assertEqual(seen.get("filters_company"), company.id)
 
+    @tag("htmx-security")
     def test_view_passes_selected_company_to_the_worker(self):
         from unittest.mock import patch
 
@@ -719,6 +720,7 @@ class SharedFormulaGuardTests(TestCase):
         self.assertIs(safe_cell(True), True)
         self.assertEqual(safe_cell(None), "")
 
+    @tag("htmx")
     def test_client_side_export_guard_mirrors_python(self):
         """The explorer builds xlsx in the browser from the DOM, bypassing
         every server-side guard."""
@@ -751,6 +753,7 @@ class SharedFormulaGuardTests(TestCase):
             )
 
 
+@tag("htmx-security")
 class SpreadsheetWritersNeutralizeFormulasTests(TestCase):
     """
     Each spreadsheet writer, driven with a formula payload in user-entered
@@ -1097,6 +1100,7 @@ class MetricTruncationDisclosureTests(TestCase):
         self.assertEqual(context["total_rows"], self.MATCHES)
         self.assertEqual(context["shown_rows"], self.LISTED)
 
+    @tag("htmx")
     def test_the_page_flags_a_truncated_table(self):
         """The one half that stays a source check: the notice is drawn by
         client-side JS in this template, which no Python test can execute."""
@@ -1228,6 +1232,7 @@ class CohortActiveFilterTests(TestCase):
         self.assertEqual(kpis["90-day retention"], "50.0%", kpis)
 
 
+@tag("htmx")
 class TemplateShadowingTests(TestCase):
     """
     horilla/settings/base.py puts the theme filesystem loader ahead of

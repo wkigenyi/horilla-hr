@@ -1,5 +1,5 @@
 from django.template.loader import render_to_string
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, tag
 
 from base.templatetags.basefilters import collapse_breadcrumbs
 
@@ -11,6 +11,7 @@ def _trail(count):
     ]
 
 
+@tag("htmx")
 class CollapseBreadcrumbsTests(SimpleTestCase):
     def test_a_short_trail_is_left_whole(self):
         groups = collapse_breadcrumbs(_trail(4))
@@ -27,6 +28,7 @@ class CollapseBreadcrumbsTests(SimpleTestCase):
         self.assertEqual([c["name"] for c in groups["tail"]], ["Step 5", "Step 6"])
 
 
+@tag("htmx")
 class BreadcrumbTemplateTests(TestCase):
     # TestCase, not Simple: the template loader reads templates from the database too.
     def _render(self, count):

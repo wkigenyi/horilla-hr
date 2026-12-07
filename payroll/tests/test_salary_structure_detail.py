@@ -13,7 +13,7 @@ hardcoded totals would pass just as happily if it started computing them a
 second way.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -322,6 +322,7 @@ class SampleInputUsageTests(TestCase):
         self.assertEqual(str(inputs["ctc"]["why"]), "")
 
 
+@tag("htmx-port")
 class ExamplePreviewTests(TestCase):
     def setUp(self):
         user = make_user("exadmin", is_superuser=True)
@@ -759,12 +760,14 @@ class ComponentPickerTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
 
+    @tag("htmx")
     def test_the_picker_replaces_the_tag_boxes(self):
         body = self._body(self.structure.pk)
         self.assertIn("data-component-picker", body)
         self.assertIn('name="allowances" value="%s"' % self.hra.pk, body)
         self.assertIn('name="deductions" value="%s"' % self.pf.pk, body)
 
+    @tag("htmx")
     def test_what_is_already_on_the_structure_is_ticked(self):
         # Keyed by (field, pk): the two models have separate primary key
         # sequences, so an allowance and a deduction can both be #1 and a
@@ -779,6 +782,7 @@ class ComponentPickerTests(TestCase):
         self.assertTrue(rows[("allowances", self.hra.pk)])
         self.assertFalse(rows[("deductions", self.pf.pk)])
 
+    @tag("htmx")
     def test_earnings_and_deductions_share_the_evaluation_order(self):
         """
         One list, ordered the way the engine runs them, so the chooser doubles
@@ -788,6 +792,7 @@ class ComponentPickerTests(TestCase):
         sequences = [row["sequence"] or 0 for row in rows]
         self.assertEqual(sequences, sorted(sequences))
 
+    @tag("htmx")
     def test_loan_instalments_are_not_offered(self):
         """
         One auto-generated Deduction per due date. They belong to an employee's
@@ -802,6 +807,7 @@ class ComponentPickerTests(TestCase):
         titles = [row["title"] for row in component_picker_rows()]
         self.assertNotIn("Loan - 2026-01-01", titles)
 
+    @tag("htmx-port")
     def test_saving_through_the_picker_sets_the_components(self):
         from django.http import QueryDict
 

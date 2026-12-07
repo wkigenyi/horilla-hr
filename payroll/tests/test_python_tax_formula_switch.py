@@ -8,7 +8,7 @@ that is already stored keeps being evaluated either way, so turning the switch
 off can never stop a payroll run.
 """
 
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 
 from horilla.testkit import make_company, make_employee, make_user
 from payroll.forms.tax_forms import FilingStatusForm, FilingStatusTaxRulesForm
@@ -33,16 +33,19 @@ class WhenPythonFormulasAreOffFormTests(TestCase):
     def test_helper_reports_off(self):
         self.assertFalse(python_formulas_enabled())
 
+    @tag("htmx-port")
     def test_a_new_python_mode_filing_status_is_refused(self):
         form = FilingStatusForm(data=dict(BASE, use_py="on"))
         self.assertFalse(form.is_valid())
         self.assertIn("use_py", form.errors)
         self.assertIn("turned off", form.errors["use_py"][0])
 
+    @tag("htmx-port")
     def test_a_new_slab_mode_filing_status_is_unaffected(self):
         form = FilingStatusForm(data=dict(BASE))
         self.assertTrue(form.is_valid(), form.errors.as_text())
 
+    @tag("htmx-port")
     def test_a_slab_status_cannot_be_switched_to_python(self):
         status = make_filing_status("Slabs", use_py=False)
         form = FilingStatusForm(
@@ -51,6 +54,7 @@ class WhenPythonFormulasAreOffFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("use_py", form.errors)
 
+    @tag("htmx-port")
     def test_a_status_already_in_python_mode_still_saves_its_identity(self):
         status = make_filing_status("Coded", use_py=True, python_code=WORKING)
         form = FilingStatusForm(
@@ -60,6 +64,7 @@ class WhenPythonFormulasAreOffFormTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors.as_text())
         self.assertEqual(form.save().python_code, WORKING)
 
+    @tag("htmx-port")
     def test_switching_back_to_slabs_is_always_allowed(self):
         status = make_filing_status("Coded", use_py=True, python_code=WORKING)
         form = FilingStatusForm(instance=status, data=dict(BASE, filing_status="Coded"))
@@ -70,12 +75,14 @@ class WhenPythonFormulasAreOffFormTests(TestCase):
         payload = {"standard_deduction": "0", "cess_percent": "0", "python_code": code}
         return FilingStatusTaxRulesForm(payload, instance=status)
 
+    @tag("htmx-port")
     def test_editing_the_stored_formula_is_refused(self):
         status = make_filing_status("Coded", use_py=True, python_code=WORKING)
         form = self._rules_form(status, EDITED)
         self.assertFalse(form.is_valid())
         self.assertIn("python_code", form.errors)
 
+    @tag("htmx-port")
     def test_resaving_the_unchanged_formula_with_other_rules_is_allowed(self):
         status = make_filing_status("Coded", use_py=True, python_code=WORKING)
         form = self._rules_form(status, WORKING)
@@ -92,6 +99,7 @@ class WhenPythonFormulasAreOffEndpointTests(TestCase):
         _admin_client(self)
         self.status = make_filing_status("Coded", use_py=True, python_code=WORKING)
 
+    @tag("htmx-port")
     def test_saving_new_code_is_refused_and_nothing_is_stored(self):
         response = self.client.post(
             f"/payroll/update-py-code/{self.status.pk}/", {"code": EDITED}, **self.hx
@@ -101,12 +109,14 @@ class WhenPythonFormulasAreOffEndpointTests(TestCase):
         self.status.refresh_from_db()
         self.assertEqual(self.status.python_code, WORKING)
 
+    @tag("htmx-port")
     def test_saving_the_unchanged_code_is_harmless(self):
         response = self.client.post(
             f"/payroll/update-py-code/{self.status.pk}/", {"code": WORKING}, **self.hx
         )
         self.assertEqual(response.status_code, 200)
 
+    @tag("htmx-security")
     def test_the_test_run_endpoint_is_refused(self):
         response = self.client.post(
             "/payroll/test-py-code/",
@@ -125,10 +135,12 @@ class WhenPythonFormulasAreOnTests(TestCase):
     def test_helper_reports_on(self):
         self.assertTrue(python_formulas_enabled())
 
+    @tag("htmx-port")
     def test_a_new_python_mode_filing_status_is_accepted(self):
         form = FilingStatusForm(data=dict(BASE, use_py="on"))
         self.assertTrue(form.is_valid(), form.errors.as_text())
 
+    @tag("htmx-port")
     def test_saving_new_code_stores_it(self):
         status = make_filing_status("Coded", use_py=True, python_code=WORKING)
         response = self.client.post(
@@ -138,6 +150,7 @@ class WhenPythonFormulasAreOnTests(TestCase):
         status.refresh_from_db()
         self.assertEqual(status.python_code, EDITED)
 
+    @tag("htmx")
     def test_the_test_run_endpoint_works(self):
         response = self.client.post(
             "/payroll/test-py-code/",
@@ -152,6 +165,7 @@ CRLF = WORKING.replace("\n", "\r\n")
 
 
 @override_settings(HORILLA_ALLOW_PYTHON_TAX_FORMULAS=False)
+@tag("htmx-port")
 class LineEndingTests(TestCase):
     """Browsers submit a textarea with Windows line endings."""
 
@@ -173,6 +187,7 @@ class LineEndingTests(TestCase):
         self.assertEqual(self.status.python_code, WORKING)
 
 
+@tag("htmx")
 class AdminFormTests(TestCase):
     """The Django admin applies the same rules as the payroll pages."""
 

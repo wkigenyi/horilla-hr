@@ -11,7 +11,7 @@ recomputes them.
 from datetime import date
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -70,6 +70,7 @@ class ReviewPageTests(TestCase):
         ):
             return self.client.get(reverse("payroll-batch-review"))
 
+    @tag("htmx")
     def test_each_row_can_open_that_employees_period(self):
         """
         The employee and the exact period being paid -- not today's month.
@@ -83,6 +84,7 @@ class ReviewPageTests(TestCase):
         self.assertIn("from_date=2026-04-01", body)
         self.assertIn("to_date=2026-04-30", body)
 
+    @tag("htmx-port")
     def test_few_paid_days_is_counted_and_marked(self):
         """
         Not a blocker -- a mid-month joiner or a long sickness legitimately has
@@ -94,10 +96,12 @@ class ReviewPageTests(TestCase):
         self.assertEqual(response.context["low_paid_count"], 1)
         self.assertContains(response, "pb__low")
 
+    @tag("htmx-port")
     def test_a_full_month_is_not_flagged(self):
         response = self.review(paid_days=30)
         self.assertEqual(response.context["low_paid_count"], 0)
 
+    @tag("htmx-port")
     def test_a_blocked_row_is_not_double_counted(self):
         """
         It is already reported as blocked; counting it twice would make the
@@ -108,6 +112,7 @@ class ReviewPageTests(TestCase):
         self.assertEqual(response.context["blocked_count"], 1)
         self.assertEqual(response.context["low_paid_count"], 0)
 
+    @tag("htmx-port")
     def test_a_fresh_review_is_recomputed_after_fixing(self):
         """A saved calendar or contract reloads the review; there is no Re-check button."""
         self.assertEqual(

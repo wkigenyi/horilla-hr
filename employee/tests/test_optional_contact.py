@@ -1,6 +1,6 @@
 """Employees can be registered with no email and no phone."""
 
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, tag
 
 from base.models import EmailLog
 from employee.forms import EmployeeForm
@@ -49,6 +49,7 @@ class OptionalContactTests(TestCase):
         employee.employee_work_info.save()
         self.assertEqual(employee.get_mail(), "work@test.horilla")
 
+    @tag("htmx-port")
     def test_a_blank_form_saves_and_a_duplicate_email_is_rejected(self):
         form = EmployeeForm(
             data={

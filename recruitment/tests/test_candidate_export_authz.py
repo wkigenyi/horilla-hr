@@ -2,7 +2,7 @@
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from base.models import Department, JobPosition
@@ -10,6 +10,7 @@ from horilla.testkit import make_company, make_employee, make_user
 from recruitment.models import Candidate, Recruitment
 
 
+@tag("htmx-security")
 class CandidateExportAuthorizationTests(TestCase):
     @classmethod
     def setUpTestData(cls):

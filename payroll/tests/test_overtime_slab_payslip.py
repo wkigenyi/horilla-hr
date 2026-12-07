@@ -6,7 +6,7 @@ reason on the payslip, when the contract states no hourly wage.
 import datetime
 from types import SimpleNamespace
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, tag
 
 from attendance.models import Attendance
 from employee.models import Employee
@@ -160,6 +160,7 @@ class SlabPayslipTests(TestCase):
         self.assertEqual(shown["detail"], "2h × 1.25 + 1h × 1.5 × 100.00")
         self.assertAlmostEqual(shown["amount"], 400.0, places=2)
 
+    @tag("htmx")
     def test_the_popover_says_which_overtime_it_is(self):
         from django.template.loader import render_to_string
 
@@ -190,6 +191,7 @@ class SlabPayslipTests(TestCase):
         self.assertAlmostEqual(shown["amount"], 180.0, places=2)
         self.assertIn("60.00", shown["detail"])
 
+    @tag("htmx")
     def test_the_popover_lists_the_days(self):
         from django.template.loader import render_to_string
 

@@ -4,13 +4,14 @@
 """
 
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from helpdesk.models import Ticket, TicketType
 from horilla.testkit import make_company, make_employee, make_user
 
 
+@tag("htmx-port")
 class TicketViewAuthorizationTests(TestCase):
     @classmethod
     def setUpTestData(cls):

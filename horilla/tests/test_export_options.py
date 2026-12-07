@@ -11,7 +11,7 @@ import zipfile
 from unittest import mock
 
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, tag
 from openpyxl import Workbook, load_workbook
 
 from horilla.horilla_middlewares import ExportOptionsMiddleware
@@ -52,17 +52,20 @@ ROWS = [["Name", "Email"], ["Adam", "adam@example.com"], ["Eve", "@eve"]]
 
 
 class ExportOptionsMiddlewareTests(SimpleTestCase):
+    @tag("htmx")
     def test_no_options_leaves_the_response_alone(self):
         response = _xlsx_response(("Sheet1", ROWS))
         result = _run(response)
         self.assertIn("employee_export.xlsx", result["Content-Disposition"])
         self.assertEqual(result["Content-Type"], XLSX_TYPE)
 
+    @tag("htmx")
     def test_rename_only(self):
         result = _run(_xlsx_response(("Sheet1", ROWS)), hlv_export_name="April staff")
         self.assertIn('filename="April staff.xlsx"', result["Content-Disposition"])
         self.assertEqual(result["Content-Type"], XLSX_TYPE)
 
+    @tag("htmx-security")
     def test_name_is_sanitised(self):
         result = _run(
             _xlsx_response(("Sheet1", ROWS)), hlv_export_name="../../etc/passwd.xlsx<>"
@@ -72,6 +75,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
         self.assertNotIn("<", disposition)
         self.assertIn("etcpasswd.xlsx", disposition.replace('"', ""))
 
+    @tag("htmx")
     def test_xlsx_to_csv(self):
         result = _run(
             _xlsx_response(("Sheet1", ROWS)),
@@ -86,6 +90,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
         # a formula-looking value is neutralised
         self.assertEqual(rows[2][1], "'@eve")
 
+    @tag("htmx")
     def test_empty_trailing_columns_are_dropped(self):
         result = _run(
             _xlsx_response(
@@ -96,6 +101,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
         rows = list(csv.reader(io.StringIO(result.content.decode("utf-8-sig"))))
         self.assertEqual(rows, [["A", "B"], ["1", "2"]])
 
+    @tag("htmx")
     def test_multi_sheet_workbook_to_csv_is_a_zip(self):
         result = _run(
             _xlsx_response(("People", ROWS), ("Teams", [["Team"], ["A"]])),
@@ -108,6 +114,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
                 sorted(archive.namelist()), ["all-People.csv", "all-Teams.csv"]
             )
 
+    @tag("htmx")
     @mock.patch(
         "horilla.horilla_middlewares.render_to_string",
         return_value="<html><body><table><tr><td>x</td></tr></table></body></html>",
@@ -128,6 +135,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
             context["rows"][0], {"Name": "Adam", "Email": "adam@example.com"}
         )
 
+    @tag("htmx")
     def test_csv_to_xlsx(self):
         response = HttpResponse("Name,Email\nAdam,a@b.c\n", content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="people.csv"'
@@ -136,6 +144,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
         sheet = load_workbook(io.BytesIO(result.content)).active
         self.assertEqual([c.value for c in sheet[1]], ["Name", "Email"])
 
+    @tag("htmx")
     def test_other_file_types_are_only_renamed(self):
         response = HttpResponse("{}", content_type="application/json")
         response["Content-Disposition"] = 'attachment; filename="data.json"'
@@ -143,6 +152,7 @@ class ExportOptionsMiddlewareTests(SimpleTestCase):
         self.assertIn('filename="dump.json"', result["Content-Disposition"])
         self.assertEqual(result["Content-Type"], "application/json")
 
+    @tag("htmx")
     def test_non_attachment_responses_are_ignored(self):
         result = _run(
             HttpResponse("<p>hi</p>"), hlv_export_name="x", hlv_export_format="csv"
@@ -159,6 +169,7 @@ class QuickExportFlowTests(SimpleTestCase):
         ["Adam", "a@b.c", "Pune"],
     ]
 
+    @tag("htmx")
     def test_probe_lists_the_columns_and_keeps_the_file(self):
         result = _run(
             _xlsx_response(("Sheet1", self.BANNER_ROWS)),
@@ -170,11 +181,13 @@ class QuickExportFlowTests(SimpleTestCase):
         self.assertEqual(payload["filename"], "employee_export")
         self.assertTrue(payload["token"])
 
+    @tag("htmx")
     def test_probe_leaves_non_workbooks_alone(self):
         response = HttpResponse("<p>hi</p>")
         result = _run(response, user=_user(), hlv_export_probe="1")
         self.assertEqual(result.content, b"<p>hi</p>")
 
+    @tag("htmx")
     def test_use_serves_the_kept_file_with_the_chosen_columns(self):
         probe = _run(
             _xlsx_response(
@@ -203,6 +216,7 @@ class QuickExportFlowTests(SimpleTestCase):
         rows = list(csv.reader(io.StringIO(result.content.decode("utf-8-sig"))))
         self.assertEqual(rows, [["Name", "City"], ["Adam", "Pune"]])
 
+    @tag("htmx-security")
     def test_another_users_token_is_ignored(self):
         probe = _run(
             _xlsx_response(("Sheet1", ROWS)), user=_user(7), hlv_export_probe="1"
@@ -214,6 +228,7 @@ class QuickExportFlowTests(SimpleTestCase):
         result = ExportOptionsMiddleware(lambda request: fresh)(request)
         self.assertIs(result, fresh)
 
+    @tag("htmx")
     def test_columns_only_keeps_xlsx(self):
         result = _run(
             _xlsx_response(("Sheet1", [["A", "B", "C"], ["1", "2", "3"]])),

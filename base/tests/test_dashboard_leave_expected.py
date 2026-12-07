@@ -7,7 +7,7 @@ agree.
 from datetime import date, time
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.filters import get_checked_in_on
@@ -35,6 +35,7 @@ def clock_in(employee):
     )
 
 
+@tag("htmx-port")
 class TestDashboardsOnLeave(TestCase):
     @classmethod
     def setUpTestData(cls):

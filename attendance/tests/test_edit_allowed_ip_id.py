@@ -4,13 +4,14 @@ id, and rendered a form that is only built after the id check, so any invalid
 id (missing or out of range) ended in a 500 instead of an error message.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import AttendanceAllowedIP
 from horilla.testkit import make_company, make_employee, make_user
 
 
+@tag("htmx")
 class EditAllowedIpTests(TestCase):
     @classmethod
     def setUpTestData(cls):

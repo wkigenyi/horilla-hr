@@ -14,7 +14,7 @@ where the form's own dropdown offers them.
 """
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from employee.models import EmployeeWorkInformation
@@ -95,6 +95,7 @@ def _grant(user, dotted):
     )
 
 
+@tag("htmx-port")
 class EmployeeScopeGateTests(TestCase):
     def setUp(self):
         self.client.raise_request_exception = False
@@ -166,6 +167,7 @@ class EmployeeScopeGateTests(TestCase):
                 self.assertEqual(response.status_code, 204)
 
 
+@tag("htmx-port")
 class DocumentCreateScopeTests(TestCase):
     """The document upload route names its employee in the path and the form."""
 

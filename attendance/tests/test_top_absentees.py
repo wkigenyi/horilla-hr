@@ -2,7 +2,7 @@
 
 from datetime import date, time
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance
@@ -18,6 +18,7 @@ from horilla.testkit.factories import (
 MON, TUE, WED, THU, FRI = (date(2026, 10, d) for d in range(5, 10))
 
 
+@tag("htmx-port")
 class TestTopAbsentees(TestCase):
     @classmethod
     def setUpTestData(cls):

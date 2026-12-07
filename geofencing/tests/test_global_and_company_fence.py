@@ -15,7 +15,7 @@ Nominatim is mocked - the model asks it to reverse-geocode on save.
 from unittest.mock import MagicMock, patch
 
 from django.core.exceptions import ValidationError
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, tag
 from django.urls import reverse
 
 from geofencing.models import GeoFencing
@@ -62,6 +62,7 @@ class FenceForCompanyTests(TestCase):
         self.assertIsNone(GeoFencing.for_company(self.acme))
         self.assertIsNone(GeoFencing.for_company(None))
 
+    @tag("htmx-security")
     def test_the_web_punch_check_follows_the_global_fence(self, nominatim):
         from attendance.methods.utils import geofence_denial_web
 
@@ -72,6 +73,7 @@ class FenceForCompanyTests(TestCase):
         nearby = RequestFactory().get("/", {"latitude": "12.97", "longitude": "77.59"})
         self.assertIsNone(geofence_denial_web(nearby, self.acme))
 
+    @tag("htmx-security")
     def test_a_switched_off_global_fence_blocks_nobody(self, nominatim):
         from attendance.methods.utils import geofence_denial_web
 
@@ -180,6 +182,7 @@ class WhereTheFenceIsReadTests(TestCase):
         self.assertIsNone(geofence_denial_web(far_away, self.acme))
 
 
+@tag("htmx")
 @patch("geofencing.models.Nominatim")
 class FenceButtonWithAllCompaniesTests(TestCase):
     """With "all companies" selected the check-in button must still send the location."""
@@ -246,6 +249,7 @@ class SetupPageTests(TestCase):
         response = self.client.post(self.url, {**FENCE, **extra})
         return response
 
+    @tag("htmx-port")
     def test_a_company_fence_can_be_added_after_a_global_one(self, nominatim):
         nominatim.return_value.reverse.return_value = MagicMock()
         make_fence(None)
@@ -254,6 +258,7 @@ class SetupPageTests(TestCase):
         self.assertTrue(GeoFencing.objects.filter(company_id=self.acme).exists())
         self.assertEqual(GeoFencing.objects.count(), 2)
 
+    @tag("htmx-port")
     def test_the_global_fence_can_still_be_edited(self, nominatim):
         nominatim.return_value.reverse.return_value = MagicMock()
         global_fence = make_fence(None, radius_in_meters=100)
@@ -271,6 +276,7 @@ class SetupPageTests(TestCase):
         with self.assertRaises(ValidationError):
             other.save()
 
+    @tag("htmx-port")
     def test_editing_a_company_fence_updates_it_in_place(self, nominatim):
         nominatim.return_value.reverse.return_value = MagicMock()
         own = make_fence(self.acme, radius_in_meters=100)
@@ -280,6 +286,7 @@ class SetupPageTests(TestCase):
         self.assertEqual(GeoFencing.objects.count(), 1)
 
 
+@tag("htmx-port")
 @patch("geofencing.models.Nominatim")
 class WebPunchWithAllCompaniesTests(TestCase):
     """

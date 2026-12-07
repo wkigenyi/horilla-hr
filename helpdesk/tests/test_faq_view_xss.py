@@ -1,6 +1,6 @@
 """FAQ questions reach the page as JSON data, never as inline script source."""
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Company
@@ -8,6 +8,7 @@ from helpdesk.models import FAQ, FAQCategory
 from horilla.testkit import make_employee, make_user
 
 
+@tag("htmx-security")
 class FAQViewEscapesQuestionsTests(TestCase):
     def setUp(self):
         company = Company.objects.create(company="Acme", hq=True)

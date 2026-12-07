@@ -10,7 +10,7 @@ The expected figures are computed independently below rather than copied from
 the engine, so this checks the engine instead of echoing it.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from horilla.testkit import make_company, make_employee, make_user
 from payroll.methods.tax_calc import preview_yearly_tax
@@ -159,6 +159,7 @@ class TaxPackViewTests(TestCase):
         self.client.force_login(user)
         self.hx = {"HTTP_HX_REQUEST": "true"}
 
+    @tag("htmx")
     def test_picker_lists_every_pack(self):
         from django.utils.html import escape
 
@@ -170,6 +171,7 @@ class TaxPackViewTests(TestCase):
             # as &amp; — correctly.
             self.assertIn(escape(pack["name"]), body)
 
+    @tag("htmx")
     def test_the_picker_uses_the_standard_title_and_stacks_each_summary_under_its_name(
         self,
     ):
@@ -178,6 +180,7 @@ class TaxPackViewTests(TestCase):
         self.assertNotIn("text-lg font-semibold", body)
         self.assertRegex(body, r"\.pick__summary \{[^}]*display: block")
 
+    @tag("htmx-port")
     def test_loading_selected_packs_creates_them_with_slabs(self):
         response = self.client.post(
             "/payroll/load-tax-pack/", {"packs": ["in_new", "uk_paye"]}, **self.hx
@@ -189,6 +192,7 @@ class TaxPackViewTests(TestCase):
         self.assertEqual(india.standard_deduction, 75000)
         self.assertEqual(india.cess_percent, 4.0)
 
+    @tag("htmx-port")
     def test_loading_nothing_is_refused(self):
         self.client.post("/payroll/load-tax-pack/", {}, **self.hx)
         self.assertEqual(FilingStatus.objects.count(), 0)

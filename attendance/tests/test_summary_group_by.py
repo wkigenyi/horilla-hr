@@ -2,7 +2,7 @@
 
 import datetime
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, tag
 from django.urls import reverse
 
 from attendance.views.summary import build_group_items, parse_group_fields
@@ -48,6 +48,7 @@ def row(name, department=None, job_position=None, present=1, absent=0, worked=36
     }
 
 
+@tag("htmx")
 class ParseTests(SimpleTestCase):
     def test_only_known_levels_once_and_at_most_three(self):
         self.assertEqual(
@@ -69,6 +70,7 @@ class ParseTests(SimpleTestCase):
         self.assertEqual(parse_group_fields(["", ""]), [])
 
 
+@tag("htmx")
 class TreeTests(SimpleTestCase):
     def setUp(self):
         self.rows = [
@@ -114,6 +116,7 @@ class TreeTests(SimpleTestCase):
         self.assertEqual(sorted(names), ["a", "b", "c", "d"])
 
 
+@tag("htmx")
 class GroupedPageTests(TestCase):
     def setUp(self):
         self.company = make_company("Group Co")

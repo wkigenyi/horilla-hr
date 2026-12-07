@@ -5,7 +5,7 @@ package: it does not shrink the balance component, and a full pay month pays its
 
 from datetime import date
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 
 from payroll.methods.earning_working import earning_workings
 from payroll.methods.proration import MONTH_CALENDAR_DAYS, period_factor
@@ -286,6 +286,7 @@ class CtcBreakDown(OutsideHelpers, StructureTypeFixture):
         first, _second = self.run_month()
         self.assertIsNone(ctc_breakdown(first))
 
+    @tag("htmx")
     def test_the_block_draws_only_for_ctc_down(self):
         from django.template.loader import render_to_string
 

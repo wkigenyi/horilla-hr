@@ -8,7 +8,7 @@ back to approved. Both bulk views also report how many they changed
 import datetime
 import json
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from base.models import (
@@ -24,6 +24,7 @@ from base.models import (
 from horilla.testkit import make_company, make_employee, make_user
 
 
+@tag("htmx-port")
 class BulkApproveRejectTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -107,6 +108,7 @@ class BulkApproveRejectTests(TestCase):
         self.assertEqual(result, {"done": 0, "failed": 1})
 
 
+@tag("htmx-port")
 class BulkArchiveRotatingShiftAssignTests(TestCase):
     """Bulk archive / un-archive reports its counts like bulk approve / reject."""
 
@@ -169,6 +171,7 @@ class BulkArchiveRotatingShiftAssignTests(TestCase):
         self.assertEqual(result, {"done": 1, "failed": 1})
 
 
+@tag("htmx")
 class BulkArchiveRotatingWorkTypeAssignTests(TestCase):
     @classmethod
     def setUpTestData(cls):

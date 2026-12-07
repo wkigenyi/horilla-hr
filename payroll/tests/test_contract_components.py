@@ -11,7 +11,7 @@ to an employee. They look identical on a payslip and are completely different
 when you want to stop one, and only two of them are a contract's to change.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -130,6 +130,7 @@ class ComponentRouteTests(TestCase):
         self.assertEqual(rows[-1]["title"], "Loan - 2026-05-01")
 
 
+@tag("htmx-port")
 class MembershipEditingTests(TestCase):
     def setUp(self):
         user = make_user("compadmin", is_superuser=True)
@@ -199,6 +200,7 @@ class MembershipEditingTests(TestCase):
         self.assertEqual((self.component.amount, self.component.is_taxable), before)
 
 
+@tag("htmx")
 class BulkTests(TestCase):
     def setUp(self):
         user = make_user("bulkadmin", is_superuser=True)
@@ -334,6 +336,7 @@ class StandardComponentsOnTheContractTests(TestCase):
         first_standard = next(i for i, row in enumerate(rows) if row.get("standard"))
         self.assertTrue(all(not r.get("standard") for r in rows[:first_standard]))
 
+    @tag("htmx-port")
     def test_saving_never_targets_one_at_an_employee(self):
         """
         A template is never paid. If a forged post could add an employee to
@@ -505,6 +508,7 @@ class ComponentSectionTests(TestCase):
             },
         )
 
+    @tag("htmx")
     def test_the_tab_has_the_new_columns_and_no_how_it_applies_or_manage_block(self):
         Allowance.objects.create(
             title="Everyone",
@@ -585,6 +589,7 @@ class ComponentSectionTests(TestCase):
         other = Allowance.objects.entire().get(system_key="advance_payout")
         self.assertEqual(rows[other.title], "Taxable")
 
+    @tag("htmx")
     def test_the_code_sits_beside_the_component_name(self):
         Allowance.objects.create(
             title="Everyone",

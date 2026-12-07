@@ -20,7 +20,7 @@ import datetime
 from io import BytesIO
 
 import pandas as pd
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.models import AttendanceSummaryOverride
@@ -107,6 +107,7 @@ class Fixture(TestCase):
         return sheet([row])
 
 
+@tag("htmx-port")
 class TemplateTests(Fixture):
     def download(self):
         return self.client.get(
@@ -148,6 +149,7 @@ class TemplateTests(Fixture):
         self.assertEqual(editable["Holiday"], "no")
 
 
+@tag("htmx-port")
 class TotalColumnTests(Fixture):
     def download(self):
         return self.client.get(
@@ -191,6 +193,7 @@ class ReconcilesTests(Fixture):
             row["present"] + row["paid_leave"] + row["unpaid_leave"] + row["absent"],
         )
 
+    @tag("htmx-port")
     def test_the_sheet_carries_the_reconciling_figure(self):
         response = self.client.get(
             reverse("attendance-regularisation-template"),
@@ -221,6 +224,7 @@ class ReconcilesTests(Fixture):
 
 
 class ImportTests(Fixture):
+    @tag("htmx-port")
     def test_stated_totals_are_stored(self):
         self.upload(
             self.reconciling(
@@ -233,6 +237,7 @@ class ImportTests(Fixture):
         self.assertEqual(stored.paid_leave, 2)
         self.assertEqual(stored.note, "Clocking machine was down")
 
+    @tag("htmx-port")
     def test_a_blank_count_is_left_as_counted(self):
         """
         Correcting only Absent is normal. Blanking the rest would silently zero
@@ -258,6 +263,7 @@ class ImportTests(Fixture):
         self.assertIsNone(stored.paid_leave)
         self.assertEqual(stored.absent, counted["absent"])
 
+    @tag("htmx-port")
     def test_a_row_with_nothing_stated_writes_nothing(self):
         self.upload(
             sheet(
@@ -274,6 +280,7 @@ class ImportTests(Fixture):
         )
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_re_uploading_updates_rather_than_duplicating(self):
         for present in (19, 20):
             self.upload(self.reconciling(present=present))
@@ -284,6 +291,7 @@ class ImportTests(Fixture):
         )
         self.assertEqual(self.override().present, 20)
 
+    @tag("htmx-port")
     def test_the_period_comes_from_the_request_not_the_sheet(self):
         """
         A column the sheet could edit would let a corrected March upload
@@ -295,6 +303,7 @@ class ImportTests(Fixture):
         self.assertEqual(stored.from_date, FROM_DATE)
         self.assertEqual(stored.to_date, TO_DATE)
 
+    @tag("htmx-port")
     def test_without_a_period_nothing_is_written(self):
         response = self.client.post(
             reverse("attendance-regularisation-import"),
@@ -303,6 +312,7 @@ class ImportTests(Fixture):
         self.assertEqual(response.status_code, 302)
         self.assertIsNone(self.override())
 
+    @tag("htmx")
     def test_it_returns_to_where_it_was_started_from(self):
         response = self.upload(
             self.reconciling(present=19),
@@ -310,6 +320,7 @@ class ImportTests(Fixture):
         )
         self.assertEqual(response["Location"], reverse("payroll-batch-review"))
 
+    @tag("htmx-security")
     def test_an_off_site_next_is_refused(self):
         """An unchecked next is an open redirect."""
         response = self.upload(
@@ -412,6 +423,7 @@ class ConfirmationTests(Fixture):
             attendance_validated=True,
         )
 
+    @tag("htmx-port")
     def test_without_conflicts_it_saves_straight_away(self):
         response = self.upload(self.reconciling(present=19))
 
@@ -419,6 +431,7 @@ class ConfirmationTests(Fixture):
         self.assertNotIn("regularise=1", response["Location"])
         self.assertIsNotNone(self.override())
 
+    @tag("htmx-port")
     def test_with_conflicts_nothing_is_written_yet(self):
         """
         The upload is validated and held. Somebody has to say yes before an
@@ -430,6 +443,7 @@ class ConfirmationTests(Fixture):
         self.assertIn("regularise=1", response["Location"])
         self.assertIsNone(self.override())
 
+    @tag("htmx")
     def test_the_held_upload_survives_the_redirect(self):
         """
         The file itself cannot be carried across it, and asking for it again
@@ -442,6 +456,7 @@ class ConfirmationTests(Fixture):
 
         self.assertIn(SESSION_KEY, self.client.session)
 
+    @tag("htmx")
     def test_the_question_names_the_days_it_would_settle(self):
         self.give_conflict()
         self.upload(self.reconciling(present=19))
@@ -456,6 +471,7 @@ class ConfirmationTests(Fixture):
         self.assertContains(response, "15 Apr")
         self.assertContains(response, str(self.employee))
 
+    @tag("htmx-port")
     def test_confirming_saves_it(self):
         self.give_conflict()
         self.upload(self.reconciling(present=19))
@@ -463,6 +479,7 @@ class ConfirmationTests(Fixture):
         self.client.post(reverse("attendance-regularisation-confirm"))
         self.assertIsNotNone(self.override())
 
+    @tag("htmx-port")
     def test_cancelling_leaves_the_record_alone(self):
         """
         Nothing was written when the file was uploaded, so cancelling is not a
@@ -474,6 +491,7 @@ class ConfirmationTests(Fixture):
         self.client.post(reverse("attendance-regularisation-confirm"), {"cancel": "1"})
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_the_held_upload_is_discarded_either_way(self):
         from attendance.views.regularisation_import import SESSION_KEY
 
@@ -482,6 +500,7 @@ class ConfirmationTests(Fixture):
         self.client.post(reverse("attendance-regularisation-confirm"), {"cancel": "1"})
         self.assertNotIn(SESSION_KEY, self.client.session)
 
+    @tag("htmx-port")
     def test_confirming_with_nothing_held_does_nothing(self):
         response = self.client.get(
             reverse("attendance-regularisation-confirm"), HTTP_HX_REQUEST="true"
@@ -490,6 +509,7 @@ class ConfirmationTests(Fixture):
 
 
 class RejectionTests(Fixture):
+    @tag("htmx-port")
     def test_an_unknown_badge_is_reported_not_applied(self):
         response = self.upload(
             sheet(
@@ -502,6 +522,7 @@ class RejectionTests(Fixture):
         self.assertIn("summary_errors", response["Content-Disposition"])
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_a_count_that_is_not_a_number_is_reported(self):
         response = self.upload(
             sheet(
@@ -512,6 +533,7 @@ class RejectionTests(Fixture):
         errors = pd.read_excel(BytesIO(response.content))
         self.assertIn("Present", str(errors["Problem"].iloc[0]))
 
+    @tag("htmx-port")
     def test_a_negative_count_is_reported(self):
         response = self.upload(
             sheet(
@@ -521,6 +543,7 @@ class RejectionTests(Fixture):
         self.assertIn("spreadsheetml", response["Content-Type"])
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_the_error_sheet_says_which_row(self):
         """Row 2 is the first data row -- row 1 is the header."""
         response = self.upload(
@@ -532,6 +555,7 @@ class RejectionTests(Fixture):
         errors = pd.read_excel(BytesIO(response.content))
         self.assertEqual(int(errors["Row"].iloc[0]), 2)
 
+    @tag("htmx-port")
     def test_one_bad_row_stops_the_whole_sheet(self):
         """
         Applied in part and then reconciled by hand is worse than rejected
@@ -549,15 +573,18 @@ class RejectionTests(Fixture):
         )
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_a_sheet_missing_a_count_column_is_refused(self):
         response = self.upload(sheet([{"Badge ID": self.badge}], columns=("Badge ID",)))
         self.assertEqual(response.status_code, 302)
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_a_month_that_accounts_for_every_day_is_allowed(self):
         self.upload(self.reconciling())
         self.assertIsNotNone(self.override())
 
+    @tag("htmx-port")
     def test_more_days_than_the_period_has_is_refused(self):
         """
         The red in the spreadsheet is a hint, and a hint does not stop anybody
@@ -571,6 +598,7 @@ class RejectionTests(Fixture):
         )
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_fewer_days_than_the_period_has_is_refused(self):
         """
         Days nobody accounted for. Payroll would compute from a month with
@@ -581,6 +609,7 @@ class RejectionTests(Fixture):
         self.assertIn("spreadsheetml", response["Content-Type"])
         self.assertIsNone(self.override())
 
+    @tag("htmx-port")
     def test_a_blank_count_is_filled_from_what_was_counted(self):
         """
         Otherwise a partly-filled row -- the normal case -- would look short by
@@ -602,6 +631,7 @@ class RejectionTests(Fixture):
         )
         self.assertIsNotNone(self.override())
 
+    @tag("htmx")
     def test_a_get_does_nothing(self):
         self.client.get(reverse("attendance-regularisation-import"))
         self.assertIsNone(self.override())

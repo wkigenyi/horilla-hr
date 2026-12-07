@@ -9,13 +9,14 @@ smoke test with an admin account never reaches.
 """
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from helpdesk.models import ClaimRequest, Ticket, TicketType
 from horilla.testkit import make_company, make_employee, make_user
 
 
+@tag("htmx-port")
 class ClaimRequestAccessControlTests(TestCase):
     @classmethod
     def setUpTestData(cls):

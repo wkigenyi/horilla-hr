@@ -15,7 +15,7 @@ import json
 from datetime import date, timedelta
 from unittest import mock
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import NoReverseMatch, reverse
 
 from employee.models import EmployeeWorkInformation
@@ -81,6 +81,7 @@ class LeaveManagerScopeTests(TestCase):
 
     # -- approve ---------------------------------------------------------
 
+    @tag("htmx-port")
     def test_other_manager_cannot_approve(self):
         response = self.client_for(self.other_manager_user).post(
             reverse("request-approve", args=[self.leave.pk]), **HX
@@ -89,12 +90,14 @@ class LeaveManagerScopeTests(TestCase):
         message = json.loads(response["HX-Trigger"])["horillaMessage"]
         self.assertEqual(message["level"], "error")
 
+    @tag("htmx-port")
     def test_other_manager_cannot_approve_from_the_address_bar(self):
         self.client_for(self.other_manager_user).get(
             reverse("request-approve", args=[self.leave.pk])
         )
         self.assertEqual(self.refreshed_status(), "requested")
 
+    @tag("htmx-port")
     def test_own_manager_can_approve(self):
         with mock.patch("leave.views.LeaveMailSendThread"):
             self.client_for(self.manager_user).post(
@@ -104,6 +107,7 @@ class LeaveManagerScopeTests(TestCase):
 
     # -- reject ----------------------------------------------------------
 
+    @tag("htmx-port")
     def test_other_manager_cannot_reject(self):
         self.client_for(self.other_manager_user).post(
             reverse("request-cancel", args=[self.leave.pk]),
@@ -112,6 +116,7 @@ class LeaveManagerScopeTests(TestCase):
         )
         self.assertEqual(self.refreshed_status(), "requested")
 
+    @tag("htmx-port")
     def test_own_manager_can_reject(self):
         with mock.patch("leave.views.LeaveMailSendThread"):
             self.client_for(self.manager_user).post(
@@ -123,6 +128,7 @@ class LeaveManagerScopeTests(TestCase):
 
     # -- edit / delete ---------------------------------------------------
 
+    @tag("htmx-port")
     def test_other_manager_cannot_open_the_edit_form(self):
         url = reverse("request-update", args=[self.leave.pk])
         denied = self.client_for(self.other_manager_user).get(url, **HX)
@@ -130,6 +136,7 @@ class LeaveManagerScopeTests(TestCase):
         allowed = self.client_for(self.manager_user).get(url, **HX)
         self.assertContains(allowed, "Hospital appointment")
 
+    @tag("htmx-port")
     def test_other_manager_cannot_save_the_edit_form(self):
         self.client_for(self.other_manager_user).post(
             reverse("request-update", args=[self.leave.pk]),
@@ -141,12 +148,14 @@ class LeaveManagerScopeTests(TestCase):
             "Hospital appointment",
         )
 
+    @tag("htmx-port")
     def test_other_manager_cannot_delete(self):
         self.client_for(self.other_manager_user).get(
             reverse("request-delete", args=[self.leave.pk]), **HX
         )
         self.assertTrue(LeaveRequest.objects.filter(pk=self.leave.pk).exists())
 
+    @tag("htmx-port")
     def test_own_manager_can_delete(self):
         self.client_for(self.manager_user).get(
             reverse("request-delete", args=[self.leave.pk]), **HX
@@ -155,6 +164,7 @@ class LeaveManagerScopeTests(TestCase):
 
     # -- reading ---------------------------------------------------------
 
+    @tag("htmx-port")
     def test_other_manager_cannot_read_the_request(self):
         url = reverse("user-request-one", args=[self.leave.pk])
         url += f"?instances_ids=[{self.leave.pk}]"
@@ -163,6 +173,7 @@ class LeaveManagerScopeTests(TestCase):
         allowed = self.client_for(self.manager_user).get(url, **HX)
         self.assertContains(allowed, "Hospital appointment")
 
+    @tag("htmx-security")
     def test_other_manager_cannot_read_comments(self):
         LeaverequestComment.objects.create(
             request_id=self.leave, employee_id=self.manager, comment="Needs cover"
@@ -175,6 +186,7 @@ class LeaveManagerScopeTests(TestCase):
 
     # -- comment files ---------------------------------------------------
 
+    @tag("htmx-security")
     def test_file_delete_only_touches_the_comments_own_files(self):
         """The comment's author deleting "their" attachment by id must not be
         able to name another request's file."""
@@ -195,6 +207,7 @@ class LeaveManagerScopeTests(TestCase):
         )
         self.assertTrue(LeaverequestFile.objects.filter(pk=someone_elses.pk).exists())
 
+    @tag("htmx-security")
     def test_compensatory_file_delete_needs_a_comment_you_may_delete(self):
         """It had no check at all: any logged-in user, any file id."""
         try:

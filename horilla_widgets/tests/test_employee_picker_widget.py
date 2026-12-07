@@ -3,7 +3,7 @@
 import re
 
 from django import forms
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, tag
 from django.urls import reverse
 
 from base.models import Department
@@ -33,6 +33,7 @@ class DefaultsForm(forms.Form):
     recipient_employees = HorillaMultiSelectField()
 
 
+@tag("htmx")
 class EmployeePickerWidgetTests(TestCase):
     @classmethod
     def setUpTestData(cls):

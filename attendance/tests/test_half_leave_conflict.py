@@ -9,7 +9,7 @@ leaving late on a second-half one), or when the whole minimum hours were worked 
 import datetime
 from datetime import time
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance, AttendanceConflictResolution
@@ -359,6 +359,7 @@ class ExplanationTests(DayFixture):
             "to_date": DAY.isoformat(),
         }
 
+    @tag("htmx")
     def test_the_conflicts_popover_lists_the_day_with_its_reason(self):
         response = self.client.get(
             reverse("attendance-monthly-summary-detail"),

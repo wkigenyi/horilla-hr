@@ -11,7 +11,7 @@ filing status. The engine computes zero tax for them, correctly and silently,
 which looks exactly like a low earner until somebody reconciles a return.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -58,6 +58,7 @@ class Fixture(TestCase):
         return self.client.get(reverse("filing-status-view"))
 
 
+@tag("htmx")
 class NavBarTests(Fixture):
     """Loading a country's rules sits in the Actions menu beside Create, as on every list's nav bar."""
 
@@ -80,6 +81,7 @@ class NavBarTests(Fixture):
         self.assertRegex(html, r"Load a country(&#x27;|')s rules")
 
 
+@tag("htmx")
 class WhatEachStatusDoesTests(Fixture):
     def test_the_slab_count_is_shown_not_just_the_name(self):
         self.status("Single", slabs=[(0, 10000, 5), (10000, None, 20)])
@@ -140,6 +142,7 @@ class WhatEachStatusDoesTests(Fixture):
         self.assertContains(self.page(), "Subtract a standard deduction")
 
 
+@tag("htmx")
 class WhatIsWrongTests(Fixture):
     def test_contracts_with_no_filing_status_are_counted(self):
         """The whole reason the page needed rebuilding."""
@@ -177,6 +180,7 @@ class WhatIsWrongTests(Fixture):
         self.assertEqual(self.page().context["unconfigured"], 1)
 
 
+@tag("htmx")
 class CoverageTests(Fixture):
     def test_contracts_are_counted_per_status(self):
         status = self.status("Single", slabs=[(0, None, 10)])
@@ -206,6 +210,7 @@ class CoverageTests(Fixture):
         self.assertEqual(self.page().context["total_covered"], 2)
 
 
+@tag("htmx")
 class SlabPresentationTests(Fixture):
     def test_figures_carry_thousands_separators(self):
         self.status("Single", slabs=[(0, 1234567, 10)])
@@ -273,11 +278,13 @@ class SlabPresentationTests(Fixture):
 
 class PageTests(Fixture):
 
+    @tag("htmx")
     def test_an_empty_install_says_what_is_missing(self):
         response = self.page()
         self.assertContains(response, "No filing statuses yet")
         self.assertContains(response, "no income tax is worked out for anybody")
 
+    @tag("htmx-security")
     def test_it_needs_permission(self):
         stranger = make_user("nosy")
         make_employee(company=self.company, email="nosy@test.horilla", user=stranger)

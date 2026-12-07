@@ -6,12 +6,13 @@ be able to reach credentials through relations (employee_user_id__password).
 import csv
 import io
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
 
 
+@tag("htmx-security")
 class ExportColumnPathTests(TestCase):
     def setUp(self):
         company = make_company("Export Corp")

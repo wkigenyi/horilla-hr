@@ -14,7 +14,7 @@ that refuses everyone fails.
 from datetime import date
 
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from employee.models import EmployeeWorkInformation
@@ -25,6 +25,7 @@ from horilla.testkit.factories import make_available_leave, make_leave_type
 HX = {"HTTP_HX_REQUEST": "true", "HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
 
 
+@tag("htmx-security")
 class HistoryAndPayrollDashboardAuthzTests(TestCase):
     def setUp(self):
         set_selected_company(None)

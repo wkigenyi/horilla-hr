@@ -19,7 +19,7 @@ branch it is checking would pass against the broken code too.
 Reported as https://github.com/horilla/horilla-hr/issues/1241 by @KerelOlivier.
 """
 
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings, tag
 
 from base.forms import PassWordResetForm
 from horilla.testkit import make_company, make_employee
@@ -49,6 +49,7 @@ class _CapturingResetForm(PassWordResetForm):
 # behaviour being relied on in production, and the reason CI (which sets
 # ALLOWED_HOSTS=localhost,127.0.0.1) rejected them. Declare them here rather
 # than letting the suite depend on whatever the environment happens to allow.
+@tag("htmx-security")
 @override_settings(
     ALLOWED_HOSTS=[
         "hr.acme-corp.test",

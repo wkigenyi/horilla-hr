@@ -11,7 +11,7 @@ it looks authoritative.
 
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -233,6 +233,7 @@ class LibraryViewTests(TestCase):
         self.client.force_login(user)
         self.hx = {"HTTP_HX_REQUEST": "true"}
 
+    @tag("htmx-port")
     def test_the_picker_lists_every_entry(self):
         response = self.client.get(reverse("component-library"), **self.hx)
         self.assertEqual(response.status_code, 200)
@@ -240,6 +241,7 @@ class LibraryViewTests(TestCase):
         for entry in COMPONENT_LIBRARY:
             self.assertIn(entry["name"], body)
 
+    @tag("htmx-port")
     def test_loading_through_the_view_creates_them(self):
         response = self.client.post(
             reverse("load-component-library"),
@@ -252,6 +254,7 @@ class LibraryViewTests(TestCase):
         )
         self.assertTrue(Deduction.objects.filter(title="401(k) Contribution").exists())
 
+    @tag("htmx-port")
     def test_choosing_nothing_creates_nothing(self):
         self.client.post(reverse("load-component-library"), {}, **self.hx)
         # The standard pay items are always present -- seeded on migrate --
@@ -259,6 +262,7 @@ class LibraryViewTests(TestCase):
         self.assertEqual(Allowance.objects.exclude(is_system=True).count(), 0)
         self.assertEqual(Deduction.objects.exclude(is_system=True).count(), 0)
 
+    @tag("htmx")
     def test_loading_from_a_settings_tab_returns_to_the_settings_page(self):
         response = self.client.post(
             reverse("load-component-library"),
@@ -267,6 +271,7 @@ class LibraryViewTests(TestCase):
         target = response.headers.get("HX-Redirect") or response.headers.get("Location")
         self.assertEqual(target, reverse("payroll-settings-view"))
 
+    @tag("htmx")
     def test_loading_returns_to_the_page_it_was_opened_from(self):
         """
         Both pages open the same chooser, so without this a deduction loaded
@@ -279,6 +284,7 @@ class LibraryViewTests(TestCase):
         target = response.headers.get("HX-Redirect") or response.headers.get("Location")
         self.assertEqual(target, reverse("view-deduction"))
 
+    @tag("htmx")
     def test_an_unknown_return_page_falls_back_rather_than_redirecting_to_it(self):
         """The field is posted, so it must not be reversible into anywhere."""
         response = self.client.post(
@@ -289,6 +295,7 @@ class LibraryViewTests(TestCase):
         self.assertEqual(target, reverse("view-allowance"))
 
 
+@tag("htmx-port")
 class LibraryPermissionTests(TestCase):
     """
     The chooser creates allowances and deductions from one list, so it takes

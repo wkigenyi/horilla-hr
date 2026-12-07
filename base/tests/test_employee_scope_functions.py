@@ -11,7 +11,7 @@ from datetime import date
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -60,6 +60,7 @@ class FunctionScopeBase(TestCase):
         self.assertNotIn(DENIED, names)
 
 
+@tag("htmx-port")
 class LeaveAssignScopeTests(FunctionScopeBase):
     def _post(self, url, employee, **extra):
         data = {"employee_id": [employee.pk], "leave_type_id": ["999999"], **extra}
@@ -95,6 +96,7 @@ class LeaveAssignScopeTests(FunctionScopeBase):
         self.assertAllowed(self._post(url, self.stranger))
 
 
+@tag("htmx-security")
 class RotatingShiftImportScopeTests(FunctionScopeBase):
     def _upload(self, badge):
         csv = (
@@ -133,11 +135,13 @@ class MonthlySummaryScopeTests(FunctionScopeBase):
     def _params(self, employee):
         return {"employee_id": employee.pk, "date": "2026-01-05"}
 
+    @tag("htmx-port")
     def test_conflict_resolve_is_scoped(self):
         url = reverse("attendance-monthly-summary-conflict-resolve")
         self.assertDenied(self.client.get(url, self._params(self.stranger), **HX))
         self.assertAllowed(self.client.get(url, self._params(self.report), **HX))
 
+    @tag("htmx-port")
     def test_conflict_bulk_resolve_is_scoped(self):
         url = reverse("attendance-monthly-summary-conflict-bulk-resolve")
         params = {"employee_id": self.stranger.pk, "dates": ["2026-01-05"]}
@@ -145,11 +149,13 @@ class MonthlySummaryScopeTests(FunctionScopeBase):
         params["employee_id"] = self.report.pk
         self.assertAllowed(self.client.get(url, params, **HX))
 
+    @tag("htmx-security")
     def test_daily_hours_edit_is_scoped(self):
         url = reverse("attendance-monthly-summary-daily-hours-edit")
         self.assertDenied(self.client.get(url, self._params(self.stranger), **HX))
         self.assertAllowed(self.client.get(url, self._params(self.report), **HX))
 
+    @tag("htmx-security")
     def test_bulk_override_refuses_a_stranger_with_a_403(self):
         url = reverse("attendance-monthly-summary-bulk-override")
         data = {
@@ -161,6 +167,7 @@ class MonthlySummaryScopeTests(FunctionScopeBase):
         response = self.client.post(url, data, **HX)
         self.assertEqual(response.status_code, 403)
 
+    @tag("htmx-security")
     def test_bulk_override_refuses_a_stranger_slipped_in_beside_a_report(self):
         url = reverse("attendance-monthly-summary-bulk-override")
         data = {
@@ -171,6 +178,7 @@ class MonthlySummaryScopeTests(FunctionScopeBase):
         }
         self.assertEqual(self.client.post(url, data, **HX).status_code, 403)
 
+    @tag("htmx-security")
     def test_bulk_override_gets_past_the_check_for_a_report(self):
         url = reverse("attendance-monthly-summary-bulk-override")
         data = {
@@ -181,6 +189,7 @@ class MonthlySummaryScopeTests(FunctionScopeBase):
         }
         self.assertNotEqual(self.client.post(url, data, **HX).status_code, 403)
 
+    @tag("htmx-security")
     def test_the_change_permission_allows_anyone(self):
         _grant(self.manager_user, "attendance.change_attendance")
         url = reverse("attendance-monthly-summary-bulk-override")
@@ -193,6 +202,7 @@ class MonthlySummaryScopeTests(FunctionScopeBase):
         self.assertNotEqual(self.client.post(url, data, **HX).status_code, 403)
 
 
+@tag("htmx-port")
 class EmployeeRecordScopeTests(FunctionScopeBase):
     def test_personal_info_of_a_stranger_cannot_be_changed(self):
         url = reverse(

@@ -32,6 +32,8 @@ import re
 import unittest
 from pathlib import Path
 
+from django.test import tag
+
 # Directories that are not ours to police.
 SKIP_DIRS = {
     ".git",
@@ -102,6 +104,7 @@ def _templates():
         yield path
 
 
+@tag("htmx")
 class TemplateTagsInCommentsTests(unittest.TestCase):
     def test_no_dangerous_tag_is_hidden_in_a_comment(self):
         offences = []
@@ -167,6 +170,7 @@ class TemplateTagsInCommentsTests(unittest.TestCase):
         self.assertNotEqual(list(_offences(wrapped)), [])
 
 
+@tag("htmx")
 class MultiLineHashCommentTests(unittest.TestCase):
     """`{# ... #}` must open and close on one line.
 

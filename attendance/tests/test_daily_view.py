@@ -4,7 +4,7 @@ import datetime
 import re
 from datetime import time
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance
@@ -60,6 +60,7 @@ class DailyViewMixin:
         )
 
 
+@tag("htmx")
 class DailyViewTests(DailyViewMixin, TestCase):
     def test_one_column_per_date_in_the_range(self):
         response = self.get(DAY, DAY + datetime.timedelta(days=4))
@@ -218,6 +219,7 @@ class DailyViewTests(DailyViewMixin, TestCase):
         self.assertEqual(opened_on(), "list")
 
 
+@tag("htmx")
 class DailyCellTests(TestCase):
     def test_no_cell_is_blank(self):
         self.assertEqual(daily_cell(None)["status"], "none")
@@ -252,6 +254,7 @@ class DailyCellTests(TestCase):
         self.assertTrue(out["ahead"])
 
 
+@tag("htmx")
 class DailyClickTests(DailyViewMixin, TestCase):
     """A day cell opens only the regularise popover for that employee; the name opens the calendar."""
 
@@ -326,6 +329,7 @@ class DailyClickTests(DailyViewMixin, TestCase):
         self.assertContains(response, 'data-page="1"')
 
 
+@tag("htmx")
 class DashboardTests(DailyViewMixin, TestCase):
     """The Summary view: attendance mix, findings and the period's figures; the list no longer carries the cards."""
 
@@ -480,6 +484,7 @@ class DashboardTests(DailyViewMixin, TestCase):
             self.assertNotContains(response, 'id="dvTable"')
 
 
+@tag("htmx")
 class DailyChipTests(DailyViewMixin, TestCase):
     """A day is a white square with a rounded status chip in it."""
 
@@ -544,6 +549,7 @@ class WeekOffRuleTests(TestCase):
         )
 
 
+@tag("htmx-port")
 class WeekOffAgreementTests(DailyViewMixin, TestCase):
     """The grid, the calendar, the table and the regularise popover decide a week off the same way."""
 
@@ -656,6 +662,7 @@ class WeekOffAgreementTests(DailyViewMixin, TestCase):
         self.assertEqual(self.week_offs_in_table(), 3)
 
 
+@tag("htmx")
 class DailyWorkStatusDeprecationTests(DailyViewMixin, TestCase):
     """The old Daily Work Status page is off the menu and sends people to the Day-wise view."""
 
@@ -670,6 +677,7 @@ class DailyWorkStatusDeprecationTests(DailyViewMixin, TestCase):
         self.assertContains(followed, 'id="ms-view" value="daily"')
 
 
+@tag("htmx")
 class DefaultRangeTests(DailyViewMixin, TestCase):
     """Actions > Default Date Range: the range the summary opens on."""
 

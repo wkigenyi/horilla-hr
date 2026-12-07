@@ -11,7 +11,7 @@ cannot be deleted out from under them.
 """
 
 from django.contrib.messages import get_messages
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -79,6 +79,7 @@ class EditableFieldTests(TestCase):
         self.assertNotIn("lop", BY_KEY)
         self.assertEqual(editable_fields("lop"), ())
 
+    @tag("htmx")
     def test_the_form_shows_only_those(self):
         for key, form_class, model in (
             ("reimbursement", AllowanceForm, Allowance),
@@ -91,6 +92,7 @@ class EditableFieldTests(TestCase):
                 # Only the table of employees: the tax setting itself is set there, per employee.
                 self.assertEqual(sorted(form.fields), ["tax_exception_employees"])
 
+    @tag("htmx")
     def test_an_ordinary_component_keeps_its_whole_form(self):
         ordinary = Allowance.objects.create(title="Ordinary", is_fixed=True, amount=1)
         self.assertGreater(len(AllowanceForm(instance=ordinary).fields), 10)
@@ -125,6 +127,7 @@ class UndeletableTests(TestCase):
         self.assertFalse(Deduction.objects.entire().filter(pk=ordinary.pk).exists())
         self.assertTrue(Deduction.objects.entire().filter(system_key="fine").exists())
 
+    @tag("htmx-port")
     def test_the_view_refuses_and_says_so(self):
         user = make_user("delsys", is_superuser=True)
         company = make_company("Del Co")
@@ -145,6 +148,7 @@ class UndeletableTests(TestCase):
             Allowance.objects.entire().filter(system_key="reimbursement").exists()
         )
 
+    @tag("htmx-port")
     def test_an_ordinary_component_still_deletes(self):
         ordinary = Allowance.objects.create(title="Throwaway", is_fixed=True, amount=1)
         pk = ordinary.pk
@@ -169,6 +173,7 @@ class NotPayableTests(TestCase):
         eligible = eligible_allowances(self.employee, PERIOD_START, PERIOD_END)
         self.assertFalse(any(item.is_system for item in eligible))
 
+    @tag("htmx-port")
     def test_no_template_can_be_put_in_a_structure(self):
         from payroll.forms.component_forms import SalaryStructureForm
 
@@ -199,6 +204,7 @@ class NotPayableTests(TestCase):
         )
         self.assertNotIn("MEDICAL_CLAIM_9", {r["code"] for r in available_codes()})
 
+    @tag("htmx")
     def test_no_template_is_in_the_structure_picker(self):
         from payroll.forms.component_layout import component_picker_rows
 
@@ -351,6 +357,7 @@ class NoAmountBlockTests(TestCase):
                     policy_fields(entry["key"])["maximum_unit"], "full_period"
                 )
 
+    @tag("htmx")
     def test_the_form_has_a_single_step(self):
         """With one field left there is nothing for a second step to hold."""
         from payroll.forms.component_layout import steps_for

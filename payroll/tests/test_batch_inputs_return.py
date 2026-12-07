@@ -1,6 +1,6 @@
 """The Review crumb, once a batch has been generated, leads back to that batch's inputs."""
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -8,6 +8,7 @@ from payroll.models.payroll_batch import PayrollBatch
 from payroll.views.batch_views import SESSION_LAST_BATCH
 
 
+@tag("htmx")
 class ReviewCrumbTests(TestCase):
     def setUp(self):
         user = make_user("inputsadmin", is_superuser=True)
@@ -51,6 +52,7 @@ class ReviewCrumbTests(TestCase):
         )
 
 
+@tag("htmx")
 class InputsPageTests(TestCase):
     def setUp(self):
         user = make_user("inputsadmin2", is_superuser=True)

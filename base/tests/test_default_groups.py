@@ -10,7 +10,7 @@ access to the rest of ``base`` stays view-only.
 from datetime import date, timedelta
 
 from django.contrib.auth.models import Group, Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import CompanyGroupAssignment, Department, EmployeeShift, Roster
@@ -100,6 +100,7 @@ class AdminAuthGroupSeedTests(TestCase):
         self.assertIn(("auth", "change_permission"), perms)
 
 
+@tag("htmx")
 class AttendanceManagerPlannerTests(TestCase):
     def test_a_member_sees_the_whole_planner(self):
         _sync_default_hrms_groups()

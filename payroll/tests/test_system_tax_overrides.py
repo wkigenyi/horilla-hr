@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.utils.datastructures import MultiValueDict
 
 from base.models import Department, JobPosition
@@ -110,6 +110,7 @@ class FormTests(Fixture):
             for o in SystemComponentTaxOverride.objects.filter(system_key=key)
         }
 
+    @tag("htmx")
     def test_a_standard_component_form_has_one_employee_exceptions_field(self):
         for model, form_class, key in (
             (Allowance, AllowanceForm, "loan_payout"),
@@ -123,12 +124,14 @@ class FormTests(Fixture):
             )
             self.assertNotIn(tax_field(key), form.fields)
 
+    @tag("htmx")
     def test_an_ordinary_component_has_no_such_field(self):
         ordinary = Allowance.objects.create(title="Ordinary", is_fixed=True, amount=1)
         self.assertNotIn(
             "tax_exception_employees", AllowanceForm(instance=ordinary).fields
         )
 
+    @tag("htmx-port")
     def test_a_ticked_employee_gets_the_opposite_of_a_deduction_default(self):
         self._save(
             "loan_repayment",
@@ -138,6 +141,7 @@ class FormTests(Fixture):
         )
         self.assertEqual(self._stored("loan_repayment"), {self.adam.pk: False})
 
+    @tag("htmx-port")
     def test_a_ticked_employee_gets_the_opposite_of_an_earning_default(self):
         self._save(
             "loan_payout",
@@ -147,6 +151,7 @@ class FormTests(Fixture):
         )
         self.assertEqual(self._stored("loan_payout"), {self.adam.pk: False})
 
+    @tag("htmx-port")
     def test_an_exception_is_the_opposite_of_the_standard_setting_as_it_stands(self):
         template = self._template(Deduction, "loan_repayment")
         template.is_pretax = False
@@ -159,6 +164,7 @@ class FormTests(Fixture):
         )
         self.assertEqual(self._stored("loan_repayment"), {self.adam.pk: True})
 
+    @tag("htmx-port")
     def test_saving_leaves_the_standard_setting_alone(self):
         self._save(
             "loan_repayment",
@@ -168,6 +174,7 @@ class FormTests(Fixture):
         )
         self.assertTrue(self._template(Deduction, "loan_repayment").is_pretax)
 
+    @tag("htmx-port")
     def test_saving_replaces_what_was_stored_and_shows_it_again(self):
         self._override("fine", self.adam, False)
         self._save(
@@ -177,11 +184,13 @@ class FormTests(Fixture):
         again = DeductionForm(instance=self._template(Deduction, "fine"))
         self.assertEqual(again.fields["tax_exception_employees"].initial, [self.bea.pk])
 
+    @tag("htmx-port")
     def test_no_one_ticked_clears_the_exceptions(self):
         self._override("fine", self.adam, False)
         self._save("fine", Deduction, DeductionForm, is_pretax="on")
         self.assertEqual(self._stored("fine"), {})
 
+    @tag("htmx-port")
     def test_saving_reaches_the_employees_unpaid_lines_but_not_paid_ones(self):
         loan = self._loan(self.adam)
         paid, unpaid = list(loan.deduction_ids.all())[:2]
@@ -206,6 +215,7 @@ class FormTests(Fixture):
         self.assertFalse(unpaid.is_pretax)
 
 
+@tag("htmx")
 class PickerTests(Fixture):
     def setUp(self):
         super().setUp()

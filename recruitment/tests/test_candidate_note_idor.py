@@ -17,7 +17,7 @@ further down the same file and was missed.
 """
 
 from django.contrib.auth.models import AnonymousUser, Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Company, Department, JobPosition
@@ -34,6 +34,7 @@ class _Request:
         self.session = session or {}
 
 
+@tag("htmx-security")
 class CandidateNoteScopingTests(TestCase):
     @classmethod
     def setUpTestData(cls):

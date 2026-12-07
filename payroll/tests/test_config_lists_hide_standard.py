@@ -2,7 +2,7 @@
 
 import re
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -39,18 +39,21 @@ class ConfigurationListsTests(TestCase):
         self.assertIsNotNone(self.standard_allowance)
         self.assertIsNotNone(self.standard_deduction)
 
+    @tag("htmx-port")
     def test_the_allowance_lists_hide_the_standard_items_and_keep_the_rest(self):
         for name in ("allowances-list-view", "allowances-card-view"):
             body = self._body(name)
             self.assertTrue(self._shown(body, "Plain Allowance Row"), name)
             self.assertFalse(self._shown(body, self.standard_allowance.title), name)
 
+    @tag("htmx-port")
     def test_the_deduction_lists_hide_the_standard_items_and_keep_the_rest(self):
         for name in ("deduction-view-list", "deduction-view-card"):
             body = self._body(name)
             self.assertTrue(self._shown(body, "Plain Deduction Row"), name)
             self.assertFalse(self._shown(body, self.standard_deduction.title), name)
 
+    @tag("htmx-port")
     def test_every_standard_item_is_hidden_not_just_one(self):
         body = self._body("allowances-list-view")
         for item in Allowance.objects.entire().filter(is_system=True):
@@ -60,6 +63,7 @@ class ConfigurationListsTests(TestCase):
             self.assertFalse(self._shown(body, item.title), item.title)
 
 
+@tag("htmx")
 class AlwaysAppliedTabTests(TestCase):
     """The Always Applied tab lists the standard earnings and deductions together."""
 
@@ -155,6 +159,7 @@ class AlwaysAppliedTabTests(TestCase):
         self.assertGreater(len(all_always_applied_rows()), 0)
 
 
+@tag("htmx")
 class ListColumnTests(TestCase):
     """The Allowances and Deductions lists read the way the components are now configured."""
 

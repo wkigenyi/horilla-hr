@@ -9,7 +9,7 @@ record's own employee must be one the caller may act on.
 from datetime import date
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.models import AttendanceOverTime
@@ -21,6 +21,7 @@ HX = {"HTTP_HX_REQUEST": "true"}
 DENIED = "decorator_404.html"
 
 
+@tag("htmx-port")
 class UpdateByIdScopeTests(TestCase):
     def setUp(self):
         self.client.raise_request_exception = False

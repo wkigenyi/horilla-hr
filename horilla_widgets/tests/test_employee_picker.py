@@ -3,7 +3,7 @@
 from datetime import date
 from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Department
@@ -67,9 +67,11 @@ class EmployeePickerIdsTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return set(response.json()["ids"])
 
+    @tag("htmx")
     def test_no_filters_returns_every_employee(self):
         self.assertTrue({self.ann.pk, self.bob.pk, self.cal.pk} <= self.ids())
 
+    @tag("htmx")
     def test_name_search_matches_comma_separated_terms(self):
         self.assertEqual(
             self.ids(name_or_badge="ann, cook")
@@ -77,29 +79,34 @@ class EmployeePickerIdsTests(TestCase):
             {self.ann.pk, self.cal.pk},
         )
 
+    @tag("htmx")
     def test_department_accepts_several_values(self):
         found = self.ids(department=[self.engineering.pk, self.sales.pk])
         self.assertEqual(
             found & {self.ann.pk, self.bob.pk, self.cal.pk}, {self.ann.pk, self.bob.pk}
         )
 
+    @tag("htmx")
     def test_joining_date_range(self):
         everyone = {self.ann.pk, self.bob.pk, self.cal.pk}
         found = self.ids(joined_from="2023-01-01", joined_till="2023-12-31")
         self.assertEqual(found & everyone, {self.bob.pk})
 
+    @tag("htmx")
     def test_filters_combine(self):
         found = self.ids(
             department=[self.engineering.pk, self.sales.pk], name_or_badge="bob"
         )
         self.assertEqual(found, {self.bob.pk})
 
+    @tag("htmx")
     def test_unknown_department_id_is_rejected(self):
         response = self.client.post(
             self.url, {"token": self.token(), "department": 999999}
         )
         self.assertEqual(response.status_code, 400)
 
+    @tag("htmx-security")
     def test_ids_respect_the_fields_own_queryset(self):
         only_ann = Employee.objects.filter(pk=self.ann.pk)
         response = self.client.post(
@@ -109,6 +116,7 @@ class EmployeePickerIdsTests(TestCase):
         response = self.client.post(self.url, {"token": self.token(only_ann)})
         self.assertEqual(response.json()["ids"], [self.ann.pk])
 
+    @tag("htmx-security")
     def test_missing_or_tampered_token_is_rejected(self):
         self.assertEqual(self.client.post(self.url).status_code, 400)
         tampered = self.token() + "x"
@@ -116,6 +124,7 @@ class EmployeePickerIdsTests(TestCase):
             self.client.post(self.url, {"token": tampered}).status_code, 400
         )
 
+    @tag("htmx")
     def test_get_requests_are_not_allowed(self):
         self.assertEqual(
             self.client.get(self.url, {"token": self.token()}).status_code, 405
@@ -127,6 +136,7 @@ class EmployeePickerIdsTests(TestCase):
             405,
         )
 
+    @tag("htmx")
     def test_rows_are_paged_with_total_and_has_more(self):
         rows_url = reverse("employee-picker-rows")
         with mock.patch("horilla_widgets.views.PICKER_PAGE_SIZE", 2):
@@ -143,6 +153,7 @@ class EmployeePickerIdsTests(TestCase):
         }
         self.assertEqual(seen, set())
 
+    @tag("htmx")
     def test_rows_apply_filters_and_carry_label_and_avatar(self):
         rows_url = reverse("employee-picker-rows")
         data = self.client.post(
@@ -153,6 +164,7 @@ class EmployeePickerIdsTests(TestCase):
         self.assertIn("Bob Baker", data["results"][0]["label"])
         self.assertTrue(data["results"][0]["avatar"])
 
+    @tag("htmx-security")
     def test_rows_by_ids_return_only_those_in_the_fields_queryset(self):
         rows_url = reverse("employee-picker-rows")
         only_ann = Employee.objects.filter(pk=self.ann.pk)
@@ -162,10 +174,12 @@ class EmployeePickerIdsTests(TestCase):
         ).json()
         self.assertEqual([row["id"] for row in data["results"]], [self.ann.pk])
 
+    @tag("htmx-security")
     def test_anonymous_user_is_redirected(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
+    @tag("htmx")
     def test_department_options_are_searchable_over_ajax(self):
         url = reverse("horilla-ajax-choices", args=["picker-department"])
         response = self.client.get(url, {"q": "eng"})

@@ -4,7 +4,7 @@ so the browser can show the shared progress + result dialog."""
 import datetime
 import json
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance
@@ -50,6 +50,7 @@ class BulkAttendanceMixin:
         return json.loads(response["X-Hlv-Bulk-Result"])
 
 
+@tag("htmx")
 class BulkValidateAttendanceTests(BulkAttendanceMixin, TestCase):
     def test_counts_validated_and_failed(self):
         ok, pending = self._attendance(1), self._attendance(2, is_validate_request=True)
@@ -63,6 +64,7 @@ class BulkValidateAttendanceTests(BulkAttendanceMixin, TestCase):
         self.assertEqual(result, {"done": 1, "failed": 2})
 
 
+@tag("htmx")
 class BulkApproveOvertimeTests(BulkAttendanceMixin, TestCase):
     def test_counts_approved_and_failed(self):
         pending = self._attendance(1, at_work_second=10 * 3600, overtime_second=7200)
@@ -83,6 +85,7 @@ class BulkApproveOvertimeTests(BulkAttendanceMixin, TestCase):
         self.assertTrue(pending.attendance_overtime_approve)
 
 
+@tag("htmx")
 class BulkAttendanceRequestTests(BulkAttendanceMixin, TestCase):
     """Bulk approve / reject of attendance requests report their counts."""
 

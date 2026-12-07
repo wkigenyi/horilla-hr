@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, tag
 
 from horilla_crumbs.context_processors import breadcrumbs
 
@@ -31,6 +31,7 @@ SCOPE = "/payroll/payroll-runs/new/"
 REVIEW = "/payroll/payroll-runs/new/review/"
 
 
+@tag("htmx")
 class BatchStepNamesTests(TestCase):
     def setUp(self):
         self.walk = Walk()

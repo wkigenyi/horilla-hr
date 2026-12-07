@@ -11,7 +11,7 @@ import logging
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from employee.models import Employee
@@ -81,6 +81,7 @@ class Fixture(TestCase):
         session.save()
 
 
+@tag("htmx")
 class ListTests(Fixture):
     def test_the_title_bar_offers_the_wizard(self):
         """Generate lives in the list's nav bar, which the page loads itself."""
@@ -144,6 +145,7 @@ class SummaryFollowsPayslipsTests(BatchWithPayslips, Fixture):
         batch.refresh_from_db()
         self.assertEqual((batch.generated_count, batch.total_gross), (1, 300.0))
 
+    @tag("htmx")
     def test_deleting_the_last_payslip_sends_the_page_to_the_batch_list(self):
         """The batch goes with its last payslip, so the page cannot reload itself and is redirected."""
         batch = self._batch()
@@ -154,6 +156,7 @@ class SummaryFollowsPayslipsTests(BatchWithPayslips, Fixture):
         self.assertFalse(PayrollBatch.objects.filter(pk=batch.pk).exists())
         self.assertEqual(response["HX-Redirect"], reverse("payroll-batch-home"))
 
+    @tag("htmx")
     def test_deleting_one_of_several_payslips_reloads_in_place(self):
         batch = self._batch()
         slip = self._slip(batch, self.people[0])
@@ -173,6 +176,7 @@ class SummaryFollowsPayslipsTests(BatchWithPayslips, Fixture):
         batch.refresh_from_db()
         self.assertEqual((batch.total_gross, batch.total_net), (500.0, 400.0))
 
+    @tag("htmx-port")
     def test_a_stale_open_batch_is_put_right_when_it_is_opened(self):
         batch = self._batch(
             generated_count=7,
@@ -187,12 +191,14 @@ class SummaryFollowsPayslipsTests(BatchWithPayslips, Fixture):
         )
         self.assertEqual(response.context["batch"].total_gross, 0)
 
+    @tag("htmx")
     def test_a_stale_open_batch_is_put_right_when_the_list_is_drawn(self):
         batch = self._batch(generated_count=7, total_gross=31976.0, total_net=30632.0)
         self.client.get(reverse("payroll-batch-list"), HTTP_HX_REQUEST="true")
         batch.refresh_from_db()
         self.assertEqual((batch.generated_count, batch.total_gross), (0, 0))
 
+    @tag("htmx")
     def test_a_paid_batch_follows_its_payslips_too(self):
         batch = self._batch(
             status=PayrollBatch.PAID,
@@ -216,6 +222,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
         batch = self._batch(status=status, progress_state=PayrollBatch.DONE)
         return batch, self._slip(batch, self.people[person])
 
+    @tag("htmx-port")
     def test_a_payslip_in_an_approved_or_paid_batch_cannot_be_changed_alone(self):
         for person, status in enumerate((PayrollBatch.APPROVED, PayrollBatch.PAID)):
             batch, slip = self._locked_slip(status, person)
@@ -226,6 +233,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
             slip.refresh_from_db()
             self.assertEqual(slip.status, "draft", status)
 
+    @tag("htmx-port")
     def test_a_payslip_in_an_open_batch_still_changes(self):
         for person, status in enumerate((PayrollBatch.DRAFT, PayrollBatch.REVIEW)):
             batch, slip = self._locked_slip(status, person)
@@ -236,6 +244,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
             slip.refresh_from_db()
             self.assertEqual(slip.status, "review_ongoing", status)
 
+    @tag("htmx-port")
     def test_a_payslip_outside_any_batch_still_changes(self):
         slip = self._slip(None, self.people[0])
         self.client.post(
@@ -244,6 +253,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
         slip.refresh_from_db()
         self.assertEqual(slip.status, "confirmed")
 
+    @tag("htmx-port")
     def test_the_bulk_change_skips_the_locked_ones_and_says_so(self):
         import json
 
@@ -259,6 +269,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
         self.assertEqual((locked.status, free.status), ("draft", "confirmed"))
         self.assertIn("left as they are", response.json()["message"])
 
+    @tag("htmx-port")
     def test_the_batch_still_moves_its_payslips(self):
         batch, slip = self._locked_slip(PayrollBatch.REVIEW)
         batch.refresh_totals()
@@ -268,6 +279,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
         slip.refresh_from_db()
         self.assertEqual(slip.status, "confirmed")
 
+    @tag("htmx")
     def test_the_status_cell_is_plain_text_when_locked(self):
         _, locked = self._locked_slip(PayrollBatch.APPROVED)
         _, open_slip = self._locked_slip(PayrollBatch.DRAFT, 1)
@@ -278,6 +290,7 @@ class PayslipStatusLockTests(BatchWithPayslips, Fixture):
         self.assertNotIn(reverse("payslip-status-update", args=[locked.pk]), html)
 
 
+@tag("htmx")
 class CombinedPageTests(Fixture):
     """Payslips and batches are two tabs of one page."""
 
@@ -324,6 +337,7 @@ class CombinedPageTests(Fixture):
 
 
 class ScopeTests(Fixture):
+    @tag("htmx")
     def test_the_dates_default_to_last_months_pay_period(self):
         """Payroll is run once the month is over, so the finished month is the default."""
         response = self.client.get(reverse("payroll-batch-scope"))
@@ -335,6 +349,7 @@ class ScopeTests(Fixture):
         self.assertEqual(form.initial["batch_name"], start.strftime("%B %Y"))
         self.assertLess(end, date.today())
 
+    @tag("htmx")
     def test_choosing_everyone_records_everyone(self):
         self.client.post(
             reverse("payroll-batch-scope"),
@@ -370,6 +385,7 @@ class ScopeTests(Fixture):
             with self.subTest(start=start):
                 self.assertEqual(PayPeriodSettings.period_end_for(start), end)
 
+    @tag("htmx")
     def test_a_posted_end_date_is_ignored_and_worked_out_from_the_start(self):
         self.client.post(
             reverse("payroll-batch-scope"),
@@ -384,6 +400,7 @@ class ScopeTests(Fixture):
         self.assertEqual(state["period_start"], "2026-09-15")
         self.assertEqual(state["period_end"], "2026-10-14")
 
+    @tag("htmx")
     def test_the_end_may_be_left_out_altogether(self):
         self.client.post(
             reverse("payroll-batch-scope"),
@@ -391,11 +408,13 @@ class ScopeTests(Fixture):
         )
         self.assertEqual(self.client.session[SESSION_KEY]["period_end"], "2026-03-31")
 
+    @tag("htmx")
     def test_the_end_field_is_shown_read_only(self):
         html = self.client.get(reverse("payroll-batch-scope")).content.decode()
         end_input = html.split('name="period_end"')[1].split(">")[0]
         self.assertIn("readonly", end_input)
 
+    @tag("htmx")
     def test_the_default_name_follows_the_period(self):
         from payroll.forms.batch_forms import suggest_batch_name
 
@@ -407,6 +426,7 @@ class ScopeTests(Fixture):
             "15 Sep 2026 – 14 Oct 2026",
         )
 
+    @tag("htmx")
     def test_a_future_period_is_refused(self):
         response = self.client.post(
             reverse("payroll-batch-scope"),
@@ -420,6 +440,7 @@ class ScopeTests(Fixture):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(SESSION_KEY, self.client.session)
 
+    @tag("htmx-port")
     def test_dates_another_run_covers_are_refused(self):
         batch_run.create_batch(
             name="April", start_date=START, end_date=END, employees=self.people
@@ -438,11 +459,13 @@ class ScopeTests(Fixture):
             self.assertNotIn(SESSION_KEY, self.client.session)
             self.assertContains(response, "April already covers")
 
+    @tag("htmx")
     def test_review_without_a_scope_returns_to_the_start(self):
         response = self.client.get(reverse("payroll-batch-review"))
         self.assertRedirects(response, reverse("payroll-batch-scope"))
 
 
+@tag("htmx-port")
 class ReviewTests(Fixture):
     def review(self, summaries):
         self.stash()
@@ -479,6 +502,7 @@ class StartTests(Fixture):
         ):
             return self.client.post(reverse("payroll-batch-start"))
 
+    @tag("htmx-port")
     def test_the_run_is_created_and_the_browser_goes_to_the_progress_page(self):
         response = self.start(self.summaries())
         batch = PayrollBatch.objects.get()
@@ -487,6 +511,7 @@ class StartTests(Fixture):
         )
         self.assertEqual(batch.employee_count, 2)
 
+    @tag("htmx")
     def test_started_from_the_review_page_it_answers_with_the_progress_modal(self):
         self.stash()
         with patch(
@@ -503,6 +528,7 @@ class StartTests(Fixture):
         )
         self.assertContains(response, batch.batch_name)
 
+    @tag("htmx-port")
     def test_a_blocked_employee_is_not_in_the_run(self):
         """
         The point of the review step. Red text on a row that gets generated
@@ -517,6 +543,7 @@ class StartTests(Fixture):
             blocked.pk, list(batch.lines.values_list("employee_id", flat=True))
         )
 
+    @tag("htmx-port")
     def test_nothing_is_created_when_everyone_is_blocked(self):
         everyone = {
             employee.pk: {"unresolved_conflicts": 1} for employee in self.people
@@ -525,6 +552,7 @@ class StartTests(Fixture):
         self.assertEqual(PayrollBatch.objects.count(), 0)
         self.assertRedirects(response, reverse("payroll-batch-review"))
 
+    @tag("htmx-port")
     def test_a_run_started_meanwhile_for_the_same_dates_stops_this_one(self):
         batch_run.create_batch(
             name="April", start_date=START, end_date=END, employees=self.people
@@ -535,10 +563,12 @@ class StartTests(Fixture):
             response, reverse("payroll-batch-scope"), fetch_redirect_response=False
         )
 
+    @tag("htmx")
     def test_the_scope_is_cleared_so_it_cannot_be_run_twice(self):
         self.start(self.summaries())
         self.assertNotIn(SESSION_KEY, self.client.session)
 
+    @tag("htmx")
     def test_a_get_cannot_start_a_run(self):
         self.stash()
         self.client.get(reverse("payroll-batch-start"))
@@ -553,10 +583,12 @@ class ProgressTests(Fixture):
         )
         self.url = reverse("payroll-batch-generate", args=[self.batch.pk])
 
+    @tag("htmx")
     def test_the_slice_endpoint_is_htmx_only(self):
         response = self.client.get(self.url)
         self.assertNotEqual(response.status_code, 200)
 
+    @tag("htmx")
     def test_an_unfinished_run_asks_for_the_next_slice(self):
         """
         The loop: each response that is not finished carries the hx-get that
@@ -572,12 +604,14 @@ class ProgressTests(Fixture):
         self.assertContains(response, 'hx-trigger="load')
         self.assertContains(response, self.url)
 
+    @tag("htmx")
     def test_a_finished_run_stops_asking(self):
         self.batch.progress_state = PayrollBatch.DONE
         self.batch.save()
         response = self.client.get(self.url, HTTP_HX_REQUEST="true")
         self.assertNotContains(response, "hx-trigger")
 
+    @tag("htmx-port")
     def test_a_failure_inside_the_slice_is_reported_not_swallowed(self):
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
@@ -618,11 +652,13 @@ class StatusTests(Fixture):
         )
         self.url = reverse("payroll-batch-set-status", args=[self.batch.pk])
 
+    @tag("htmx-port")
     def test_an_allowed_move_sticks(self):
         self.client.post(self.url, {"status": PayrollBatch.APPROVED})
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.status, PayrollBatch.APPROVED)
 
+    @tag("htmx-port")
     def test_the_payslips_follow_the_run(self):
         """
         A run marked paid whose payslips still read draft is the disagreement
@@ -634,6 +670,7 @@ class StatusTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.status, "paid")
 
+    @tag("htmx-port")
     def test_the_payslips_follow_the_run_backwards_too(self):
         """
         A run sent back to draft whose payslips still read "confirmed" is the
@@ -645,6 +682,7 @@ class StatusTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.status, "review_ongoing")
 
+    @tag("htmx-port")
     def test_cancelling_takes_the_payslips_off_confirmed(self):
         self.client.post(self.url, {"status": PayrollBatch.APPROVED})
         self.client.post(self.url, {"status": PayrollBatch.CANCELLED})
@@ -652,6 +690,7 @@ class StatusTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.status, "draft")
 
+    @tag("htmx")
     def test_the_menu_changes_status_without_a_redirect(self):
         """Posted with htmx it is answered with the trigger the page refreshes on, not a redirect."""
         response = self.client.post(
@@ -663,6 +702,7 @@ class StatusTests(Fixture):
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.status, PayrollBatch.APPROVED)
 
+    @tag("htmx")
     def test_a_refused_move_still_refreshes_the_page_and_says_why(self):
         self.batch.status = PayrollBatch.PAID
         self.batch.save()
@@ -673,6 +713,7 @@ class StatusTests(Fixture):
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.status, PayrollBatch.PAID)
 
+    @tag("htmx")
     def test_the_status_forms_are_htmx_and_the_controls_can_be_swapped(self):
         response = self.client.get(
             reverse("payroll-batch-detail", args=[self.batch.pk])
@@ -681,6 +722,7 @@ class StatusTests(Fixture):
         self.assertContains(response, 'id="pb-status-pill"')
         self.assertContains(response, f'hx-post="{self.url}"')
 
+    @tag("htmx-port")
     def test_a_draft_run_can_be_marked_paid_directly(self):
         self.client.post(self.url, {"status": PayrollBatch.PAID})
 
@@ -689,6 +731,7 @@ class StatusTests(Fixture):
         self.assertEqual(self.batch.status, PayrollBatch.PAID)
         self.assertEqual(self.payslip.status, "paid")
 
+    @tag("htmx")
     def test_the_draft_menu_offers_paid(self):
         response = self.client.get(
             reverse("payroll-batch-detail", args=[self.batch.pk])
@@ -696,6 +739,7 @@ class StatusTests(Fixture):
         self.assertContains(response, "Mark As Paid")
         self.assertContains(response, "Mark As In Review")
 
+    @tag("htmx-port")
     def test_a_cancelled_run_can_be_reopened_as_a_draft(self):
         self.client.post(self.url, {"status": PayrollBatch.CANCELLED})
         self.client.post(self.url, {"status": PayrollBatch.DRAFT})
@@ -705,6 +749,7 @@ class StatusTests(Fixture):
         self.assertEqual(self.batch.status, PayrollBatch.DRAFT)
         self.assertEqual(self.payslip.status, "draft")
 
+    @tag("htmx")
     def test_a_cancelled_run_offers_the_way_back_in_the_page(self):
         self.client.post(self.url, {"status": PayrollBatch.CANCELLED})
         response = self.client.get(
@@ -713,6 +758,7 @@ class StatusTests(Fixture):
         self.assertContains(response, "Change Status")
         self.assertContains(response, "Mark As Draft")
 
+    @tag("htmx-port")
     def test_a_payment_can_be_undone_one_step(self):
         """Paid goes back to approved, and the payslips go back to confirmed with it."""
         self.client.post(self.url, {"status": PayrollBatch.APPROVED})
@@ -724,6 +770,7 @@ class StatusTests(Fixture):
         self.assertEqual(self.batch.status, PayrollBatch.APPROVED)
         self.assertEqual(self.payslip.status, "confirmed")
 
+    @tag("htmx-port")
     def test_a_forbidden_move_is_refused_by_the_view(self):
         """
         Not only hidden in the dropdown. A template only hides a button.
@@ -735,6 +782,7 @@ class StatusTests(Fixture):
         self.batch.refresh_from_db()
         self.assertEqual(self.batch.status, PayrollBatch.PAID)
 
+    @tag("htmx-port")
     def test_approving_an_unfinished_run_is_refused(self):
         self.batch.progress_state = PayrollBatch.RUNNING
         self.batch.save()
@@ -769,12 +817,14 @@ class DraftRunFixture:
 
 
 class DeleteTests(DraftRunFixture, Fixture):
+    @tag("htmx-port")
     def test_a_draft_run_and_its_payslips_go(self):
         self.client.post(self.url)
 
         self.assertFalse(PayrollBatch.objects.filter(pk=self.batch.pk).exists())
         self.assertFalse(Payslip.objects.filter(pk=self.payslip.pk).exists())
 
+    @tag("htmx-port")
     def test_a_paid_run_is_refused(self):
         """
         It is the record of money that left the business. Correcting it means
@@ -787,10 +837,12 @@ class DeleteTests(DraftRunFixture, Fixture):
         self.client.post(self.url)
         self.assertTrue(PayrollBatch.objects.filter(pk=self.batch.pk).exists())
 
+    @tag("htmx")
     def test_a_get_does_not_delete(self):
         self.client.get(self.url)
         self.assertTrue(PayrollBatch.objects.filter(pk=self.batch.pk).exists())
 
+    @tag("htmx-port")
     def test_the_payslips_are_not_left_orphaned(self):
         """
         They exist only because this run made them. Left behind they would sit
@@ -800,6 +852,7 @@ class DeleteTests(DraftRunFixture, Fixture):
         self.assertEqual(Payslip.objects.count(), 0)
 
 
+@tag("htmx")
 class DetailTests(Fixture):
     def test_the_failures_are_listed_with_their_reason(self):
         batch = batch_run.create_batch(
@@ -814,6 +867,7 @@ class DetailTests(Fixture):
         self.assertContains(response, "No basic pay could be worked out")
 
 
+@tag("htmx")
 class FlashMessageTests(Fixture):
     """A flash message must not leave an invisible gap in the page."""
 
@@ -861,6 +915,7 @@ class FlashMessageTests(Fixture):
         self.assertNotIn("oh-alert--animated", section)
 
 
+@tag("htmx-port")
 class PayPeriodTests(Fixture):
     def test_saving_creates_the_row_for_this_company(self):
         self.client.post(
@@ -893,6 +948,7 @@ class ReopenTests(DraftRunFixture, Fixture):
         super().setUp()
         self.url = reverse("payroll-batch-reopen", args=[self.batch.pk])
 
+    @tag("htmx-port")
     def test_a_draft_run_goes_back_to_the_review_step_with_the_same_people(self):
         response = self.client.post(self.url)
 
@@ -907,23 +963,27 @@ class ReopenTests(DraftRunFixture, Fixture):
         self.assertEqual(state["period_end"], END.isoformat())
         self.assertCountEqual(state["employee_ids"], [e.pk for e in self.people])
 
+    @tag("htmx-port")
     def test_a_run_whose_payslips_moved_on_is_refused(self):
         Payslip.objects.filter(pk=self.payslip.pk).update(status="confirmed")
         self.client.post(self.url)
         self.assertTrue(PayrollBatch.objects.filter(pk=self.batch.pk).exists())
         self.assertTrue(Payslip.objects.filter(pk=self.payslip.pk).exists())
 
+    @tag("htmx-port")
     def test_a_run_that_is_not_draft_is_refused(self):
         self.batch.status = PayrollBatch.REVIEW
         self.batch.save()
         self.client.post(self.url)
         self.assertTrue(PayrollBatch.objects.filter(pk=self.batch.pk).exists())
 
+    @tag("htmx")
     def test_a_get_changes_nothing(self):
         self.client.get(self.url)
         self.assertTrue(PayrollBatch.objects.filter(pk=self.batch.pk).exists())
 
 
+@tag("htmx-port")
 class CycleSettingsFlowTests(Fixture):
     def test_saved_cycle_drives_the_wizard_default_and_its_hint(self):
         response = self.client.post(
@@ -953,6 +1013,7 @@ class SettingsModalTests(Fixture):
             else call(url, HTTP_HX_REQUEST="true")
         )
 
+    @tag("htmx")
     def test_saving_in_the_modal_stores_it_and_reloads_the_page_behind(self):
         response = self._modal(
             "post",
@@ -962,12 +1023,14 @@ class SettingsModalTests(Fixture):
         saved = PayPeriodSettings.objects.entire().get()
         self.assertEqual(saved.cycle_start_day, 15)
 
+    @tag("htmx-port")
     def test_a_bad_day_comes_back_as_the_form_with_its_error(self):
         response = self._modal("post", {"cycle_start_day": "32", "pay_day": "day:1"})
         self.assertContains(response, 'id="pbSettingsForm"')
         self.assertContains(response, "pb__problem")
         self.assertFalse(PayPeriodSettings.objects.entire().exists())
 
+    @tag("htmx-port")
     def test_a_day_of_the_month_pay_day_can_be_saved_in_the_modal(self):
         response = self._modal("post", {"cycle_start_day": "30", "pay_day": "day:31"})
         self.assertContains(response, "window.location.reload()")

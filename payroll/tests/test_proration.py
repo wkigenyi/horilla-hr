@@ -12,7 +12,7 @@ the factor is exactly 1 and a whole-month payroll caps where it always did.
 Only partial and multi-month periods change, which is the point of the field.
 """
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -208,6 +208,7 @@ class ChoiceWiringTests(SimpleTestCase):
                 self.assertNotEqual(factor, 1.0, f"{basis} does not scale")
 
 
+@tag("htmx-port")
 class LimitNoteEndpointTests(TestCase):
     """
     The note on the form. Its whole value is that it cannot disagree with a

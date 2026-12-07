@@ -8,7 +8,7 @@ selection at once, instead of clicking through them one at a time.
 
 import datetime
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance, AttendanceConflictResolution
@@ -66,6 +66,7 @@ class Fixture(TestCase):
         )
 
 
+@tag("htmx")
 class GetPanelTests(Fixture):
     def test_it_renders_the_count_and_every_selected_date(self):
         response = self._get()
@@ -148,6 +149,7 @@ class GetPanelTests(Fixture):
 
 
 class PostResolveTests(Fixture):
+    @tag("htmx-port")
     def test_it_applies_the_resolution_to_every_selected_date(self):
         response = self._post("paid_leave")
         self.assertEqual(response.status_code, 200)
@@ -159,6 +161,7 @@ class PostResolveTests(Fixture):
         )
         self.assertEqual(saved, {(d, "paid_leave") for d in DATES})
 
+    @tag("htmx-port")
     def test_a_split_day_is_applied_to_every_selected_date(self):
         response = self._post("split:P+A")
         self.assertEqual(response.status_code, 200)
@@ -170,6 +173,7 @@ class PostResolveTests(Fixture):
         )
         self.assertEqual(saved, {(d, "split:P+A") for d in DATES})
 
+    @tag("htmx-port")
     def test_a_bad_split_is_refused_and_nothing_is_saved(self):
         self._post("split:P+Z")
         self.assertFalse(
@@ -178,6 +182,7 @@ class PostResolveTests(Fixture):
             ).exists()
         )
 
+    @tag("htmx-port")
     def test_it_reuses_the_single_day_bucket_so_the_calendar_recomputes_consistently(
         self,
     ):
@@ -191,6 +196,7 @@ class PostResolveTests(Fixture):
         self.assertEqual(row.resolution, "absent")
         self.assertEqual(row.conflict_type, "")
 
+    @tag("htmx-port")
     def test_approve_ot_flips_the_flag_on_every_selected_date_with_attendance(self):
         for d in DATES:
             make_attendance(
@@ -209,6 +215,7 @@ class PostResolveTests(Fixture):
         )
         self.assertEqual(approved, {(d, True) for d in DATES})
 
+    @tag("htmx")
     def test_a_quiet_approval_answers_with_json_and_does_not_redraw_the_calendar(self):
         for d in DATES:
             make_attendance(
@@ -240,6 +247,7 @@ class PostResolveTests(Fixture):
             == len(DATES)
         )
 
+    @tag("htmx-port")
     def test_approving_overtime_makes_no_resolution_row(self):
         for d in DATES:
             make_attendance(
@@ -252,6 +260,7 @@ class PostResolveTests(Fixture):
             ).exists()
         )
 
+    @tag("htmx")
     def test_an_empty_resolution_only_redraws_the_calendar(self):
         response = self._post("")
         self.assertEqual(response.status_code, 200)
@@ -261,6 +270,7 @@ class PostResolveTests(Fixture):
             ).exists()
         )
 
+    @tag("htmx-port")
     def test_an_invalid_resolution_is_silently_ignored_rather_than_applied(self):
         response = self._post("not-a-real-status")
         self.assertEqual(response.status_code, 200)
@@ -270,6 +280,7 @@ class PostResolveTests(Fixture):
             ).exists()
         )
 
+    @tag("htmx-port")
     def test_partial_hours_is_rejected_since_it_has_no_per_day_target(self):
         # Unlike the single-day resolve view, bulk deliberately doesn't expose
         # partial_hours — a single target duration isn't meaningful applied
@@ -282,6 +293,7 @@ class PostResolveTests(Fixture):
             ).exists()
         )
 
+    @tag("htmx")
     def test_it_rerenders_the_full_calendar_so_counts_refresh_immediately(self):
         response = self._post("holiday")
         self.assertIn('id="cal-data"', response.content.decode())

@@ -1,9 +1,10 @@
 """The quick filter dropdowns render a user's saved filters as chips."""
 
 from django.template.loader import get_template
-from django.test import TestCase
+from django.test import TestCase, tag
 
 
+@tag("htmx")
 class QuickFilterSavedChipTests(TestCase):
     def render(self, template, **context):
         # No request: these partials don't need the context processors.

@@ -9,7 +9,7 @@ supplied, in either place, now has to pass.
 """
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from employee.models import Employee, EmployeeWorkInformation
@@ -77,6 +77,7 @@ class AllocationBase(TestCase):
         return self.client.post(url, data, **HX)
 
 
+@tag("htmx-security")
 class AllocationGateTests(AllocationBase):
     def test_the_query_string_and_the_body_must_both_name_a_reachable_employee(self):
         for name in LISTS:
@@ -112,6 +113,7 @@ class AllocationGateTests(AllocationBase):
                 self.assertDenied(self._post(name, None, None))
 
 
+@tag("htmx-security")
 class ToggleLoginAccessTests(AllocationBase):
     def _toggle(self, employee):
         url = reverse("toggle-user-dashboard-access") + f"?instance_id={employee.pk}"

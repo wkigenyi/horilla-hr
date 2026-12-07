@@ -13,7 +13,7 @@ These drive the real view, not a reimplementation of it, so that reaching for
 ``update()`` again fails here.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.horilla_middlewares import set_selected_company
@@ -21,6 +21,7 @@ from horilla.testkit import make_company, make_employee, make_user
 from offboarding.models import Offboarding, OffboardingEmployee, OffboardingStage
 
 
+@tag("htmx-port")
 class ArchivedStageRevokesLoginTests(TestCase):
     def setUp(self):
         set_selected_company(None)

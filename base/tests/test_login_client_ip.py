@@ -12,7 +12,7 @@ and never be locked out.
 from unittest import mock
 
 from axes.models import AccessAttempt
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 from django.urls import reverse
 
 from base.models import Company
@@ -30,6 +30,7 @@ def _reset_axes():
     AxesProxyHandler.reset_logs(age_days=None)
 
 
+@tag("htmx-port")
 @override_settings(
     AXES_FAILURE_LIMIT=AXES_LIMIT, HORILLA_TRUSTED_PROXIES=["172.16.0.0/12"]
 )

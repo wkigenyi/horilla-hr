@@ -8,7 +8,7 @@ x 6 stage types = 18 tiles, with the same stage label repeated per template).
 """
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee
@@ -16,6 +16,7 @@ from offboarding.dashboard import PIPELINE_STAGE_TYPES
 from offboarding.models import Offboarding, OffboardingEmployee, OffboardingStage
 
 
+@tag("htmx-port")
 class OffboardingPipelineWidgetTests(TestCase):
     def setUp(self):
         self.company = make_company("Pipeline Co")

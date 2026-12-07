@@ -6,7 +6,7 @@ never see it. Without a limit an emailed password could be guessed without end.
 """
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 from django.urls import reverse
 
 from horilla.testkit.factories import make_candidate, make_company, make_recruitment
@@ -18,6 +18,7 @@ from recruitment.views.views import (
 PASSWORD = "Right-Pass-123"
 
 
+@tag("htmx-security")
 @override_settings(HORILLA_TRUSTED_PROXIES=[])
 class CandidateLoginThrottleTests(TestCase):
     def setUp(self):

@@ -16,7 +16,7 @@ established in payroll_run.
 from datetime import date
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -227,12 +227,14 @@ class ViewTests(Fixture):
     def url(self):
         return reverse("edit-payslip-components", args=[self.payslip.pk])
 
+    @tag("htmx")
     def test_the_form_lists_every_line(self):
         response = self.client.get(self.url())
         self.assertContains(response, "Provident Fund")
         self.assertContains(response, "Income Tax")
         self.assertContains(response, "Basic Pay")
 
+    @tag("htmx")
     def test_the_preview_shows_taxable_gross_and_marks_which_lines_feed_it(self):
         response = self.client.get(self.url())
         self.assertContains(response, 'data-pe-preview="taxable_gross"')
@@ -240,6 +242,7 @@ class ViewTests(Fixture):
         # Provident Fund is pre-tax, so it comes off what tax is worked out from.
         self.assertContains(response, "data-pe-pretax")
 
+    @tag("htmx-port")
     def test_posting_an_edit_saves_it(self):
         pf_key = self.lines_by_title()["Provident Fund"]["key"]
         self.client.post(self.url(), {f"amount:{pf_key}": "555.00"})
@@ -251,6 +254,7 @@ class ViewTests(Fixture):
         }
         self.assertEqual(titles["Provident Fund"], 555.0)
 
+    @tag("htmx-port")
     def test_posting_a_removal_removes_it(self):
         pf_key = self.lines_by_title()["Provident Fund"]["key"]
         self.client.post(self.url(), {"remove": [pf_key]})
@@ -261,6 +265,7 @@ class ViewTests(Fixture):
         ]
         self.assertNotIn("Provident Fund", titles)
 
+    @tag("htmx-port")
     def test_a_paid_payslip_cannot_be_edited(self):
         self.payslip.status = "paid"
         self.payslip.save()
@@ -271,6 +276,7 @@ class ViewTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.pay_head_data, original)
 
+    @tag("htmx-port")
     def test_a_paid_payslip_refuses_the_form_too(self):
         """
         The view refuses outright rather than rendering a locked-down form --
@@ -282,12 +288,14 @@ class ViewTests(Fixture):
         response = self.client.get(self.url())
         self.assertEqual(response.status_code, 302)
 
+    @tag("htmx")
     def test_an_htmx_save_returns_the_payslip_fragment(self):
         response = self.client.post(
             self.url(), {"amount:basic": "1000.00"}, HTTP_HX_REQUEST="true"
         )
         self.assertContains(response, "Gross Pay")
 
+    @tag("htmx-port")
     def test_a_garbage_amount_is_ignored_not_a_500(self):
         original_basic = self.payslip.basic_pay
         response = self.client.post(self.url(), {"amount:basic": "not-a-number"})
@@ -295,6 +303,7 @@ class ViewTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.basic_pay, original_basic)
 
+    @tag("htmx-port")
     def test_removing_basic_pay_by_tampered_key_does_nothing(self):
         """
         The template never renders a checkbox for Basic Pay, but nothing
@@ -306,6 +315,7 @@ class ViewTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.basic_pay, original_basic)
 
+    @tag("htmx-port")
     def test_it_needs_permission(self):
         stranger = make_user("nosy")
         make_employee(company=self.company, email="nosy@test.horilla", user=stranger)
@@ -521,12 +531,14 @@ class NewLineViewTests(Fixture):
     def preview_url(self):
         return reverse("payslip-line-formula-preview", args=[self.payslip.pk])
 
+    @tag("htmx")
     def test_the_form_offers_the_composer_and_the_builder(self):
         response = self.client.get(self.url())
         self.assertContains(response, 'name="new_title"')
         self.assertContains(response, 'name="new_formula"')
         self.assertContains(response, "data-formula-builder")
 
+    @tag("htmx")
     def test_the_builder_previews_against_this_payslip_not_a_sample(self):
         """
         The component form has no employee in view and can only preview
@@ -539,6 +551,7 @@ class NewLineViewTests(Fixture):
         self.assertNotContains(response, "on a sample basic pay of")
         self.assertContains(response, "against this payslip")
 
+    @tag("htmx-port")
     def test_posting_a_new_line_adds_it(self):
         self.client.post(
             self.url(),
@@ -552,6 +565,7 @@ class NewLineViewTests(Fixture):
         titles = [row["title"] for row in self.payslip.pay_head_data["allowances"]]
         self.assertIn("Travel reimbursement", titles)
 
+    @tag("htmx-port")
     def test_a_bad_formula_saves_nothing_at_all(self):
         """
         Not even the amount edits posted alongside it -- half a save is worse
@@ -569,6 +583,7 @@ class NewLineViewTests(Fixture):
         self.payslip.refresh_from_db()
         self.assertEqual(self.payslip.basic_pay, original_basic)
 
+    @tag("htmx-port")
     def test_the_preview_endpoint_answers_with_this_payslips_figures(self):
         response = self.client.post(
             self.preview_url(), {"formula": "BASIC * 0.1"}, HTTP_HX_REQUEST="true"
@@ -577,6 +592,7 @@ class NewLineViewTests(Fixture):
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["result"], round(self.payslip.basic_pay * 0.1, 2))
 
+    @tag("htmx-port")
     def test_the_preview_endpoint_reports_a_bad_formula_rather_than_failing(self):
         response = self.client.post(
             self.preview_url(), {"formula": "BASIC * "}, HTTP_HX_REQUEST="true"
@@ -584,6 +600,7 @@ class NewLineViewTests(Fixture):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.json()["ok"])
 
+    @tag("htmx-port")
     def test_the_preview_endpoint_needs_permission(self):
         """
         A refused HTMX request gets this app's 200-with-a-refusal-page rather
@@ -601,6 +618,7 @@ class NewLineViewTests(Fixture):
         self.assertIn("don't have permission", response.content.decode().lower())
 
 
+@tag("htmx")
 class TheOldAddButtonsAreGoneTests(Fixture):
     """
     The payslip page used to carry two "+" buttons that created a real
@@ -756,6 +774,7 @@ class SeparateLossOfPayTests(Fixture):
         self.payslip.save()
         return float(data.get("basic_pay", self.payslip.basic_pay) or 0)
 
+    @tag("htmx")
     def test_a_loss_of_pay_inside_basic_is_an_editable_salary_adjustment_not_a_line(
         self,
     ):
@@ -779,6 +798,7 @@ class SeparateLossOfPayTests(Fixture):
         self.assertIn("data-pe-adj-amount", html)
         self.assertIn('<div class="pe__adj" data-pe-adj>', html)
 
+    @tag("htmx")
     def test_no_salary_adjustments_section_without_one(self):
         self.assertEqual(payslip_edit.salary_adjustments(self.payslip), [])
         html = self.client.get(
@@ -828,6 +848,7 @@ class SeparateLossOfPayTests(Fixture):
         self.make_separate(500.0)
         self.assertEqual(payslip_edit.salary_adjustments(self.payslip), [])
 
+    @tag("htmx")
     def test_the_form_shows_the_line(self):
         self.make_separate(500.0)
         response = self.client.get(
@@ -877,6 +898,7 @@ class EarningWorkingTests(DerivedLinesFixture):
             )
         )
 
+    @tag("htmx")
     def test_the_saved_payslip_page_carries_a_popover_for_every_earning(self):
         url = reverse("view-created-payslip", kwargs={"payslip_id": self.payslip.pk})
         html = self.client.get(url).content.decode()
@@ -896,6 +918,7 @@ class EarningWorkingTests(DerivedLinesFixture):
         self.assertIn("× 12%", working["equation"])
         self.assertTrue(any("before income tax" in note for note in working["notes"]))
 
+    @tag("htmx")
     def test_the_page_has_a_popover_for_deductions_but_not_the_total(self):
         url = reverse("view-created-payslip", kwargs={"payslip_id": self.payslip.pk})
         html = self.client.get(url).content.decode()
@@ -970,6 +993,7 @@ class RecomputeDependentsTests(DerivedLinesFixture):
         self.assertGreater(amounts[keys["House Rent Allowance"]], 0)
 
 
+@tag("htmx-port")
 class RecalculateEndpointTests(DerivedLinesFixture):
     def url(self):
         return reverse("recalculate-payslip-lines", args=[self.payslip.pk])
@@ -1108,6 +1132,7 @@ class TaxWorkingTests(Fixture):
             **payslip_fields(result, self.employee, status="draft")
         )
 
+    @tag("htmx")
     def test_the_form_shows_the_working(self):
         response = self.client.get(
             reverse("edit-payslip-components", args=[self.payslip.pk])
@@ -1140,6 +1165,7 @@ class TaxWorkingTests(Fixture):
         self.payslip.save()
         self.assertTrue(income_tax_explanation(self.payslip)["adjusted"])
 
+    @tag("htmx-port")
     def test_the_recalculation_answers_with_the_working(self):
         response = self.client.post(
             reverse("recalculate-payslip-lines", args=[self.payslip.pk]),
@@ -1161,6 +1187,7 @@ class TaxWorkingTests(Fixture):
         self.assertTrue(working["matches"])
         self.assertGreater(working["pretax_total"], 0)
 
+    @tag("htmx")
     def test_the_tax_panel_is_only_there_when_the_contract_has_a_filing_status(self):
         url = reverse("view-created-payslip", kwargs={"payslip_id": self.payslip.pk})
         with_status = self.client.get(url)
@@ -1173,6 +1200,7 @@ class TaxWorkingTests(Fixture):
         self.assertNotContains(without, "Tax Working")
         self.assertNotContains(without, "Taxable Earnings")
 
+    @tag("htmx")
     def test_the_income_tax_line_explains_itself_from_the_same_working_as_the_panel(
         self,
     ):
@@ -1187,6 +1215,7 @@ class TaxWorkingTests(Fixture):
         url = reverse("view-created-payslip", kwargs={"payslip_id": self.payslip.pk})
         self.assertContains(self.client.get(url), "Tax for the year")
 
+    @tag("htmx")
     def test_the_panel_follows_the_basis_the_filing_status_taxes(self):
         from payroll.models.models import FilingStatus
 

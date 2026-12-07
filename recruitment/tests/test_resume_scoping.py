@@ -9,7 +9,7 @@ public application form must never look at a resume at all.
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from base.models import Department, JobPosition
@@ -77,6 +77,7 @@ class ResumeApplicationFormTests(TestCase):
             "job_position_id": self.jp_a.id,
         }
 
+    @tag("htmx-security")
     def test_public_form_ignores_a_resume_id(self):
         response = Client().get(
             reverse("application-form"),
@@ -86,6 +87,7 @@ class ResumeApplicationFormTests(TestCase):
         self.assertIsNone(response.context.get("resume"))
         self.assertNotIn(self.own.file.name.encode(), response.content)
 
+    @tag("htmx-security")
     def test_resume_form_requires_login(self):
         response = Client().get(
             reverse("resume-application-form"),
@@ -94,6 +96,7 @@ class ResumeApplicationFormTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response["Location"])
 
+    @tag("htmx-security")
     def test_resume_form_requires_the_permission(self):
         client = Client()
         client.force_login(type(self.plain_user).objects.get(pk=self.plain_user.pk))
@@ -103,6 +106,7 @@ class ResumeApplicationFormTests(TestCase):
         )
         self.assertNotEqual(response.status_code, 200)
 
+    @tag("htmx-security")
     def test_resume_from_another_recruitment_is_refused(self):
         response = self._hr_client().get(
             reverse("resume-application-form"),
@@ -112,6 +116,7 @@ class ResumeApplicationFormTests(TestCase):
             response, reverse("cbv-pipeline"), fetch_redirect_response=False
         )
 
+    @tag("htmx-security")
     def test_resume_from_the_same_recruitment_resolves(self):
         response = self._hr_client().get(
             reverse("resume-application-form"),
@@ -120,6 +125,7 @@ class ResumeApplicationFormTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["resume"], self.own)
 
+    @tag("htmx-security")
     def test_garbage_ids_are_harmless(self):
         response = self._hr_client().get(
             reverse("resume-application-form"),
@@ -129,6 +135,7 @@ class ResumeApplicationFormTests(TestCase):
             response, reverse("cbv-pipeline"), fetch_redirect_response=False
         )
 
+    @tag("htmx-security")
     def test_shortlisted_post_needs_only_the_core_fields(self):
         url = (
             f"{reverse('resume-application-form')}"
@@ -149,6 +156,7 @@ class ResumeApplicationFormTests(TestCase):
         self.own.refresh_from_db()
         self.assertTrue(self.own.is_candidate)
 
+    @tag("htmx-security")
     def test_shortlisted_post_keeps_a_source_the_recruiter_picked(self):
         url = (
             f"{reverse('resume-application-form')}"
@@ -158,6 +166,7 @@ class ResumeApplicationFormTests(TestCase):
         candidate = Candidate.objects.get(email="shortlisted@example.com")
         self.assertEqual(candidate.referral_source, "job_board")
 
+    @tag("htmx-security")
     def test_shortlisted_post_requires_a_phone_number(self):
         url = (
             f"{reverse('resume-application-form')}"
@@ -169,12 +178,14 @@ class ResumeApplicationFormTests(TestCase):
             Candidate.objects.filter(email="shortlisted@example.com").exists()
         )
 
+    @tag("htmx")
     def test_public_form_does_not_offer_the_shortlisting_source(self):
         response = Client().get(
             reverse("application-form"), {"recruitmentId": self.rec_a.id}
         )
         self.assertNotIn(b"resume_shortlisting", response.content)
 
+    @tag("htmx-security")
     def test_public_post_still_requires_the_referral_source(self):
         response = Client().post(
             f"{reverse('application-form')}?recruitmentId={self.rec_a.id}",

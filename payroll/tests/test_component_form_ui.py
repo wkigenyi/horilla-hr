@@ -25,7 +25,7 @@ one silently hides fields with nothing in the console to point at.
 from pathlib import Path
 
 from django import forms
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -50,6 +50,7 @@ def read(path):
         return handle.read()
 
 
+@tag("htmx")
 class LayoutCompletenessTests(TestCase):
     """Every field is placed, or the sweep would have caught it."""
 
@@ -88,6 +89,7 @@ class LayoutCompletenessTests(TestCase):
                 self.assertLess(names.index("percentage_of_code"), names.index("rate"))
 
 
+@tag("htmx")
 class BasedOnGroupingTests(TestCase):
     """
     Grouping must not lose a choice, which is the risk of writing the groups
@@ -117,6 +119,7 @@ class BasedOnGroupingTests(TestCase):
                 self.assertTrue(declared <= offered, declared - offered)
 
 
+@tag("htmx")
 class StepTests(TestCase):
     """
     The form is presented in steps, but it is still one form and one POST.
@@ -177,6 +180,7 @@ class StepTests(TestCase):
         self.assertTrue(STEPS)
 
 
+@tag("htmx")
 class EngineSourceTests(TestCase):
     """
     Asserted against the source because there is no JS runner here. Both of
@@ -218,6 +222,7 @@ class EngineSourceTests(TestCase):
         self.assertIn("jQuery(document)", read(ENGINE))
 
 
+@tag("htmx")
 class ComponentFormRenderTests(TestCase):
     def setUp(self):
         user = make_user("componentadmin", is_superuser=True)
@@ -337,6 +342,7 @@ class ComponentFormSaveTests(TestCase):
         self.assertIn(response.status_code, (200, 302))
         return response
 
+    @tag("htmx-port")
     def test_a_percentage_of_another_component_allowance_saves(self):
         from payroll.models.models import Allowance
 
@@ -358,6 +364,7 @@ class ComponentFormSaveTests(TestCase):
         self.assertEqual(hra.percentage_of_code, basic.code)
         self.assertEqual(hra.rate, 50)
 
+    @tag("htmx-port")
     def test_editing_keeps_the_code_other_components_point_at(self):
         """
         The code is derived only when blank, so a form that did not post it back
@@ -397,6 +404,7 @@ class ComponentFormSaveTests(TestCase):
             overtime_slabs=slabs,
         )
 
+    @tag("htmx")
     def test_overtime_slabs_save_with_the_allowance(self):
         from payroll.models.models import Allowance
 
@@ -408,6 +416,7 @@ class ComponentFormSaveTests(TestCase):
             [(0, 2, 1.25), (2, None, 1.5)],
         )
 
+    @tag("htmx")
     def test_overtime_slabs_with_a_gap_are_refused(self):
         from payroll.models.models import Allowance
 
@@ -415,18 +424,21 @@ class ComponentFormSaveTests(TestCase):
 
         self.assertFalse(Allowance.objects.filter(title="Gap OT").exists())
 
+    @tag("htmx")
     def test_overtime_slabs_need_an_open_last_band(self):
         from payroll.forms.component_forms import parse_slabs
 
         with self.assertRaises(forms.ValidationError):
             parse_slabs("0|2|1.25\n2|4|1.5")
 
+    @tag("htmx")
     def test_overtime_slabs_must_start_at_zero(self):
         from payroll.forms.component_forms import parse_slabs
 
         with self.assertRaises(forms.ValidationError):
             parse_slabs("1||1.5")
 
+    @tag("htmx-port")
     def test_a_department_rule_saves_with_its_departments(self):
         from base.models import Department
         from payroll.models.models import Allowance
@@ -449,6 +461,7 @@ class ComponentFormSaveTests(TestCase):
         self.assertEqual(list(allowance.apply_departments.all()), [sales])
         self.assertFalse(allowance.include_active_employees)
 
+    @tag("htmx-port")
     def test_a_group_rule_with_nothing_chosen_is_refused(self):
         from payroll.models.models import Allowance
 
@@ -464,6 +477,7 @@ class ComponentFormSaveTests(TestCase):
 
         self.assertFalse(Allowance.objects.filter(title="Empty Group").exists())
 
+    @tag("htmx")
     def test_editing_a_slab_allowance_replaces_its_bands(self):
         from payroll.models.models import Allowance
 
@@ -506,6 +520,7 @@ class UpdateCompensationHiddenTests(TestCase):
         self.client.force_login(user)
         self.hx = {"HTTP_HX_REQUEST": "true"}
 
+    @tag("htmx")
     def test_it_is_not_drawn_on_the_form(self):
         form = DeductionForm()
         drawn = {
@@ -516,10 +531,12 @@ class UpdateCompensationHiddenTests(TestCase):
         self.assertNotIn("update_compensation", drawn)
         self.assertIn("update_compensation", HIDDEN_FIELDS)
 
+    @tag("htmx")
     def test_it_is_still_posted_so_an_existing_one_survives_an_edit(self):
         form = DeductionForm()
         self.assertIn("update_compensation", [f.name for f in form.hidden_fields()])
 
+    @tag("htmx-port")
     def test_editing_a_compensation_deduction_keeps_it(self):
         from payroll.models.models import Deduction
 
@@ -551,6 +568,7 @@ class UpdateCompensationHiddenTests(TestCase):
         self.assertEqual(deduction.update_compensation, "basic_pay")
         self.assertEqual(deduction.amount, 1600.0)
 
+    @tag("htmx-port")
     def test_an_empty_value_is_stored_as_null_not_as_a_blank(self):
         """
         The three ordinary phases keep only update_compensation__isnull=True and

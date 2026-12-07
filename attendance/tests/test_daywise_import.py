@@ -6,7 +6,7 @@ from datetime import time
 
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from openpyxl import load_workbook
 
@@ -17,6 +17,7 @@ DAY = datetime.date(2026, 9, 2)  # a Wednesday, in the past
 HEADER_ROW = 2  # openpyxl is 1-based: weekdays, then the headers with the dates
 
 
+@tag("htmx")
 class DayWiseImportTests(TestCase):
     def setUp(self):
         company = make_company("Day Wise Co")

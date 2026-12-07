@@ -4,7 +4,7 @@ Tests for enterprise reporting foundation — registry, engine, metric formulas.
 
 from datetime import date
 
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, tag
 from django.utils.datastructures import MultiValueDict
 
 from horilla.testkit.factories import make_company, make_employee
@@ -489,6 +489,7 @@ class ExportTests(SimpleTestCase):
             self.assertEqual(cell.number_format, "0.0%")
 
 
+@tag("htmx")
 class AttendanceDecimalTests(TestCase):
     """The pivot sums the *_Decimal columns, so they must be real hours."""
 
@@ -571,6 +572,7 @@ class ReimbursementRegisterTests(TestCase):
         self.assertEqual(titles, ["Undated taxi"])
 
 
+@tag("htmx")
 class SubscriptionFormTests(TestCase):
     """Recipients come from an employee multi-select, posted as raw ids."""
 

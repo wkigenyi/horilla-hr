@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from django.conf import settings
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, override_settings, tag
 
 from base.context_processors import first_day_of_week
 from horilla.week import week_start
@@ -34,16 +34,19 @@ DASHBOARD_TEMPLATES = [
 
 
 class FirstDayOfWeekContextTests(SimpleTestCase):
+    @tag("htmx")
     @override_settings(HORILLA_FIRST_DAY_OF_WEEK="6")
     def test_context_processor_exposes_the_setting(self):
         context = first_day_of_week(RequestFactory().get("/"))
         self.assertEqual(context, {"first_day_of_week": 6})
 
+    @tag("htmx")
     @override_settings(HORILLA_FIRST_DAY_OF_WEEK="")
     def test_context_processor_falls_back_to_monday(self):
         context = first_day_of_week(RequestFactory().get("/"))
         self.assertEqual(context, {"first_day_of_week": 1})
 
+    @tag("htmx")
     def test_context_processor_is_registered(self):
         processors = settings.TEMPLATES[0]["OPTIONS"]["context_processors"]
         self.assertIn("base.context_processors.first_day_of_week", processors)
@@ -59,6 +62,7 @@ class FirstDayOfWeekContextTests(SimpleTestCase):
             self.assertEqual(week_start(SUNDAY), date(2026, 11, 2))
 
 
+@tag("htmx")
 class DashboardPresetsAreNotHardcodedTests(SimpleTestCase):
     def test_no_dashboard_assumes_monday(self):
         root = Path(settings.BASE_DIR)

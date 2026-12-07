@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Department, EmployeeShift, Roster
@@ -62,6 +62,7 @@ class Base(TestCase):
         self.assertNotIn(DENIED, names)
 
 
+@tag("htmx-port")
 class LeaveAllocationBulkTests(Base):
     def setUp(self):
         super().setUp()
@@ -114,6 +115,7 @@ class LeaveAllocationBulkTests(Base):
         )
 
 
+@tag("htmx-port")
 class GroupAssignTests(Base):
     def _get(self):
         return self.client.get(
@@ -132,6 +134,7 @@ class GroupAssignTests(Base):
         self.assertAllowed(self._get())
 
 
+@tag("htmx-security")
 class CompensatoryCommentTests(Base):
     def setUp(self):
         super().setUp()
@@ -214,6 +217,7 @@ class CompensatoryCommentTests(Base):
                 self.assertDenied(response)
 
 
+@tag("htmx-security")
 class RosterScopeTests(Base):
     def setUp(self):
         super().setUp()

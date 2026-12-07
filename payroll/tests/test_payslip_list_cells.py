@@ -1,9 +1,10 @@
 from types import SimpleNamespace
 
 from django.template.loader import render_to_string
-from django.test import TestCase
+from django.test import TestCase, tag
 
 
+@tag("htmx")
 class StatusCellTests(TestCase):
     """The status cell of the payslip list."""
 
@@ -29,6 +30,7 @@ class StatusCellTests(TestCase):
         self.assertIn('title="Batch paid"', html)
 
 
+@tag("htmx")
 class PayrollListHeightTests(TestCase):
     """The payroll lists keep a fixed height and scroll inside, like the Employees list."""
 

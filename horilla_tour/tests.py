@@ -9,7 +9,7 @@ tours (getting-started, dashboard-overview) which the API tests rely on.
 
 import json
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from base.models import Company
@@ -88,10 +88,12 @@ class TourApiTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         return {t["slug"]: t for t in json.loads(resp.content)["tours"]}
 
+    @tag("htmx-security")
     def test_api_requires_login(self):
         resp = self.client.get(self.active_url, {"page": "dashboard"})
         self.assertIn(resp.status_code, (302, 401, 403))
 
+    @tag("htmx")
     def test_seeded_getting_started_autostarts_for_admin(self):
         self.client.force_login(self.admin)
         tours = self._active("dashboard")
@@ -99,11 +101,13 @@ class TourApiTests(TestCase):
         self.assertTrue(tours["getting-started"]["auto_start"])
         self.assertGreater(len(tours["getting-started"]["steps"]), 0)
 
+    @tag("htmx")
     def test_page_matching_excludes_other_pages(self):
         self.client.force_login(self.admin)
         tours = self._active(page="employee-view")
         self.assertNotIn("getting-started", tours)  # only matches 'dashboard'
 
+    @tag("htmx")
     def test_audience_filtering(self):
         # admins-only tour must not reach a non-admin user; an 'all' tour must.
         make_tour("admins-only", audience="admins")
@@ -113,11 +117,13 @@ class TourApiTests(TestCase):
         self.assertNotIn("getting-started", tours)  # seeded tour is admins-only
         self.assertIn("dashboard-highlights", tours)  # seeded 'all' tour
 
+    @tag("htmx")
     def test_unpublished_tour_hidden(self):
         make_tour("draft-tour", is_published=False)
         self.client.force_login(self.admin)
         self.assertNotIn("draft-tour", self._active("dashboard"))
 
+    @tag("htmx")
     def test_progress_completion_suppresses_autostart(self):
         self.client.force_login(self.admin)
         gs = Tour.objects.get(slug="getting-started")
@@ -141,6 +147,7 @@ class TourApiTests(TestCase):
         self.assertEqual(again["status"], "completed")
 
 
+@tag("htmx-security")
 class TourPermissionTests(TestCase):
     def setUp(self):
         self.client = Client()
@@ -190,6 +197,7 @@ MODULE_PAGE_MATCHES = {
 }
 
 
+@tag("htmx")
 class TourModuleSeedTests(TestCase):
     """Verify migration 0004 seeded all 12 module tours correctly."""
 
@@ -230,6 +238,7 @@ class TourModuleSeedTests(TestCase):
                 )
 
 
+@tag("htmx")
 class TourCompanyIsolationTests(TestCase):
     def setUp(self):
         # Clear any thread-local request left over from prior tests so

@@ -11,7 +11,7 @@ from datetime import date, timedelta
 
 import openpyxl
 from django.contrib.auth.models import Permission
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -77,6 +77,7 @@ class Base(TestCase):
         self.assertNotIn(DENIED, names)
 
 
+@tag("htmx-port")
 class BankDetailsUpdateTests(Base):
     def _bank(self, employee, number="111"):
         return EmployeeBankDetails.objects.create(
@@ -109,6 +110,7 @@ class BankDetailsUpdateTests(Base):
                 self.assertAllowed(self.client.post(url, {}, **HX))
 
 
+@tag("htmx-port")
 class WorkInfoTests(Base):
     def test_a_strangers_work_info_cannot_be_changed(self):
         work = EmployeeWorkInformation.objects.get(employee_id=self.stranger)
@@ -134,6 +136,7 @@ class WorkInfoTests(Base):
         self.assertDenied(self.client.post(url, {}, **HX))
 
 
+@tag("htmx-port")
 class EmployeeEditPageTests(Base):
     def test_a_strangers_edit_page_is_refused(self):
         url = reverse("employee-view-update", kwargs={"obj_id": self.stranger.pk})
@@ -144,6 +147,7 @@ class EmployeeEditPageTests(Base):
         self.assertAllowed(self.client.get(url, **HX))
 
 
+@tag("htmx-port")
 class NoteTests(Base):
     def _note(self, employee):
         return EmployeeNote.objects.create(
@@ -176,6 +180,7 @@ class NoteTests(Base):
         self.assertFalse(EmployeeNote.objects.filter(pk=note.pk).exists())
 
 
+@tag("htmx-security")
 class AllocationCommentTests(Base):
     def _request(self, employee):
         return LeaveAllocationRequest.objects.create(
@@ -202,6 +207,7 @@ class AllocationCommentTests(Base):
                 self.assertAllowed(self.client.get(url, **HX))
 
 
+@tag("htmx-port")
 class MonthlySummaryReadTests(Base):
     def setUp(self):
         super().setUp()
@@ -238,6 +244,7 @@ class MonthlySummaryReadTests(Base):
                 self.assertAllowed(response)
 
 
+@tag("htmx-security")
 class RosterTemplateTests(Base):
     def test_the_template_lists_only_the_managers_reports(self):
         Department.objects.create(department="Planning")
@@ -254,6 +261,7 @@ class RosterTemplateTests(Base):
         self.assertNotIn(str(self.stranger.pk), listed)
 
 
+@tag("htmx-security")
 class RotatingImportNestedTests(Base):
     @override_settings(NESTED_SUBORDINATE_VISIBILITY=True)
     def test_a_report_of_a_report_is_in_scope(self):
@@ -272,6 +280,7 @@ class RotatingImportNestedTests(Base):
         self.assertAllowed(response)
 
 
+@tag("htmx-security")
 class LoginToggleNoAccountTests(Base):
     def test_an_employee_without_a_login_is_refused_not_an_error(self):
         response = self.client.post(
@@ -290,6 +299,7 @@ class ApiBodyShapeTests(Base):
         self.assertIn(response.status_code, (400, 403))
 
 
+@tag("htmx-port")
 class LeaveRequestApproverTests(Base):
     def _leave(self, employee):
         return LeaveRequest.objects.create(

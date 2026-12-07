@@ -1,7 +1,7 @@
 """HorillaUser authentication smoke tests."""
 
 from django.contrib.auth import authenticate
-from django.test import Client, RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -28,6 +28,7 @@ class HorillaUserModelTests(TestCase):
         )
 
 
+@tag("htmx-port")
 class LoginUserViewTests(TestCase):
     def setUp(self):
         self.client = Client()

@@ -15,7 +15,7 @@ import json
 from datetime import date
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -204,6 +204,7 @@ class BreakdownTests(Fixture):
 
 
 class PageTests(Fixture):
+    @tag("htmx-port")
     def test_the_list_shows_the_period_and_the_figures(self):
         self.component()
         self.generate()
@@ -215,6 +216,7 @@ class PageTests(Fixture):
         self.assertContains(response, "Provident Fund")
         self.assertEqual(response.context["totals"]["employees"], 2)
 
+    @tag("htmx-port")
     def test_a_payslip_outside_the_period_is_not_counted(self):
         """
         A total spanning two pay periods is not a figure anybody can remit.
@@ -228,6 +230,7 @@ class PageTests(Fixture):
         )
         self.assertEqual(response.context["totals"]["total"], 0)
 
+    @tag("htmx-port")
     def test_it_can_be_narrowed_to_a_payslip_status(self):
         self.component()
         self.generate()
@@ -238,6 +241,7 @@ class PageTests(Fixture):
         )
         self.assertEqual(response.context["totals"]["total"], 0)
 
+    @tag("htmx-port")
     def test_the_detail_page_lists_the_employees(self):
         component = self.component()
         self.generate()
@@ -250,6 +254,7 @@ class PageTests(Fixture):
         self.assertContains(response, "Ben")
         self.assertEqual(len(response.context["lines"]), 2)
 
+    @tag("htmx")
     def test_the_export_is_per_employee_per_component(self):
         """A remittance return is filed per member, not as a total."""
         self.component()
@@ -267,6 +272,7 @@ class PageTests(Fixture):
         self.assertIn("Ben", body)
         self.assertEqual(len(body.strip().splitlines()), 3)  # header + two
 
+    @tag("htmx-port")
     def test_it_needs_permission(self):
         stranger = make_user("nosy")
         make_employee(company=self.company, email="nosy@test.horilla", user=stranger)

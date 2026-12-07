@@ -12,7 +12,7 @@ empty aggregate could raise.
 from datetime import date
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -25,6 +25,7 @@ URL = "/pms/dashboard/api/kpi/"
 WIDE = {"from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 
+@tag("htmx-port")
 class DashboardKpiTests(TestCase):
     @classmethod
     def setUpTestData(cls):

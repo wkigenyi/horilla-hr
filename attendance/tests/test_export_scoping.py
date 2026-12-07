@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from attendance.models import Attendance
@@ -64,6 +64,7 @@ class ExportScopingTests(TestCase):
 
     # -- attendance export ---------------------------------------------------
 
+    @tag("htmx-security")
     def test_plain_employee_gets_only_their_own_attendance_by_id(self):
         response = self._export(
             self.users["alice"], "attendance-info-export", self._all_attendance_ids()
@@ -74,6 +75,7 @@ class ExportScopingTests(TestCase):
         self.assertNotIn("Bravo", text)
         self.assertNotIn("Charlie", text)
 
+    @tag("htmx-security")
     def test_manager_gets_their_team_but_not_everyone(self):
         response = self._export(
             self.users["boss"], "attendance-info-export", self._all_attendance_ids()
@@ -83,6 +85,7 @@ class ExportScopingTests(TestCase):
         self.assertNotIn("Alice", text)
         self.assertNotIn("Charlie", text)
 
+    @tag("htmx-security")
     def test_permission_holder_still_exports_everything(self):
         """HR must keep working."""
         self.users["alice"].user_permissions.add(
@@ -97,6 +100,7 @@ class ExportScopingTests(TestCase):
 
     # -- employee export -----------------------------------------------------
 
+    @tag("htmx-port")
     def test_manager_of_one_person_cannot_export_everyone_by_id(self):
         response = self._export(
             self.users["boss"], "work-info-export", self._all_employee_ids()
@@ -107,6 +111,7 @@ class ExportScopingTests(TestCase):
         self.assertNotIn("alice@export.test", text)
         self.assertNotIn("charlie@export.test", text)
 
+    @tag("htmx-port")
     def test_employee_permission_holder_still_exports_everyone(self):
         self.users["boss"].user_permissions.add(
             Permission.objects.get(codename="view_employee")

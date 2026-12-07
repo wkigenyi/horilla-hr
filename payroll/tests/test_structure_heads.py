@@ -12,13 +12,14 @@ panel that explains its arithmetic in terms payroll does not use would be
 worse than one that explains nothing: it would be believed.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
 from payroll.models.models import Allowance, Deduction, FilingStatus, SalaryStructure
 
 
+@tag("htmx-port")
 class ExampleHeadTests(TestCase):
     def setUp(self):
         user = make_user("headadmin", is_superuser=True)
@@ -147,6 +148,7 @@ class ExampleHeadTests(TestCase):
         self.assertAlmostEqual(data["deductions_total"], 6100.0, places=2)
 
 
+@tag("htmx-port")
 class TaxBaseTests(TestCase):
     """
     Which figure the income tax is read from. It changes the answer
@@ -241,6 +243,7 @@ class TaxBaseTests(TestCase):
         )
 
 
+@tag("htmx-port")
 class LossOfPayLineTests(TestCase):
     """
     Loss of pay, shown where a payslip shows it.

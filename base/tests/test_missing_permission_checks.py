@@ -11,7 +11,7 @@ exactly where it should.
 from datetime import date
 
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import CompanyLeaves, Holidays
@@ -31,6 +31,7 @@ def _user_with(codenames=(), username="actor", superuser=False):
     return user
 
 
+@tag("htmx-port")
 class HolidayPermissionTests(TestCase):
     PAYLOAD = {
         "name": "Probe Day",
@@ -114,6 +115,7 @@ class HolidayPermissionTests(TestCase):
         self.assertEqual(Holidays.objects.count(), 2)
 
 
+@tag("htmx-port")
 class CompanyLeavePermissionTests(TestCase):
     PAYLOAD = {"based_on_week": "0", "based_on_week_day": "0"}
 
@@ -143,6 +145,7 @@ class CompanyLeavePermissionTests(TestCase):
         self.assertTemplateUsed(response, DENIED_TEMPLATE)
 
 
+@tag("htmx-security")
 class ApprovalConditionPermissionTests(TestCase):
     """
     The create and edit forms. Both methods share one dispatch check, so the
@@ -166,6 +169,7 @@ class ApprovalConditionPermissionTests(TestCase):
         self.assertTemplateUsed(self.client.get(url, **HX), DENIED_TEMPLATE)
 
 
+@tag("htmx-security")
 class LdapSettingsPermissionTests(TestCase):
     DATA = {}
 

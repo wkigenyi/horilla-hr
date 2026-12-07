@@ -3,7 +3,7 @@
 from datetime import date
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from base.forms import HolidayForm
 from base.models import Department, Holidays
@@ -27,6 +27,7 @@ class HolidayFormTests(TestCase):
         data.update(extra)
         return data
 
+    @tag("htmx-port")
     def test_global_holiday_without_company(self):
         form = HolidayForm(self._data())
         self.assertTrue(form.is_valid(), form.errors)
@@ -34,6 +35,7 @@ class HolidayFormTests(TestCase):
         self.assertIsNone(holiday.company_id)
         self.assertFalse(holiday.is_specific)
 
+    @tag("htmx-port")
     def test_available_for_all_clears_selection(self):
         holiday = Holidays.objects.create(
             name="X",
@@ -56,6 +58,7 @@ class HolidayFormTests(TestCase):
         self.assertFalse(holiday.is_specific)
         self.assertFalse(holiday.department.exists())
 
+    @tag("htmx-port")
     def test_restricted_requires_a_selection(self):
         data = self._data()
         del data["available_for_all"]
@@ -63,6 +66,7 @@ class HolidayFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("department", form.errors)
 
+    @tag("htmx-port")
     def test_restricted_by_department_saved(self):
         data = self._data(department=[self.dept.pk])
         del data["available_for_all"]
@@ -72,12 +76,14 @@ class HolidayFormTests(TestCase):
         self.assertTrue(holiday.is_specific)
         self.assertEqual(list(holiday.department.all()), [self.dept])
 
+    @tag("htmx-port")
     def test_duplicate_global_rejected(self):
         self.assertTrue((f := HolidayForm(self._data())).is_valid())
         f.save()
         form = HolidayForm(self._data(name="Again"))
         self.assertFalse(form.is_valid())
 
+    @tag("htmx-port")
     def test_duplicate_same_company_rejected_other_company_allowed(self):
         f = HolidayForm(self._data(company_id=self.company.pk))
         self.assertTrue(f.is_valid(), f.errors)
@@ -97,6 +103,7 @@ class HolidayFormTests(TestCase):
             ).full_clean()
 
 
+@tag("htmx")
 class HolidayViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -155,6 +162,7 @@ class HolidayViewTests(TestCase):
         self.assertEqual(Holidays.objects.count(), 1)
 
 
+@tag("htmx")
 class HolidayImportTests(TestCase):
     def test_csv_import_company_column(self):
         from django.core.files.uploadedfile import SimpleUploadedFile

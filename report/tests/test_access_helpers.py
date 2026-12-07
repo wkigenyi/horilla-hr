@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, tag
 
 from horilla.testkit import make_user
 from report.sidebar import employee_accessibility, menu_accessibility
@@ -23,6 +23,7 @@ def _call_check_export_access(request):
     return view(request)
 
 
+@tag("htmx")
 class ReportSidebarAccessibilityTests(SimpleTestCase):
     def test_employee_accessibility_with_perm(self):
         request = SimpleNamespace(
@@ -49,6 +50,7 @@ class ReportSidebarAccessibilityTests(SimpleTestCase):
         self.assertTrue(menu_accessibility(request, None, None))
 
 
+@tag("htmx-security")
 class ReportExportAccessEndpointTests(TestCase):
     def setUp(self):
         self.factory = RequestFactory()

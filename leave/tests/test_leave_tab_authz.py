@@ -7,13 +7,14 @@ apply the same rule.
 from datetime import date, timedelta
 
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
 from leave.models import LeaveRequest, LeaveType
 
 
+@tag("htmx-port")
 class LeaveTabAuthorizationTests(TestCase):
     @classmethod
     def setUpTestData(cls):

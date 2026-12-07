@@ -3,7 +3,7 @@ the browser which selected ids still exist so it can drop the rest."""
 
 import json
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -24,6 +24,7 @@ class ExistingIdsTests(TestCase):
         client.force_login(self.user)
         return client.post(reverse("hlv-existing-ids"), data)
 
+    @tag("htmx")
     def test_returns_only_ids_that_still_exist(self):
         gone = self.other.pk + 1000
         response = self._post(
@@ -35,21 +36,25 @@ class ExistingIdsTests(TestCase):
             sorted([str(self.admin.pk), str(self.other.pk)]),
         )
 
+    @tag("htmx")
     def test_unknown_model_is_a_bad_request(self):
         self.assertEqual(self._post(model="nope.nope", ids="[1]").status_code, 400)
 
+    @tag("htmx-security")
     def test_anonymous_user_is_refused(self):
         response = Client().post(
             reverse("hlv-existing-ids"), {"model": "employee.employee", "ids": "[1]"}
         )
         self.assertNotEqual(response.status_code, 200)
 
+    @tag("htmx")
     def test_bad_ids_are_a_bad_request(self):
         self.assertEqual(
             self._post(model="employee.employee", ids='["abc"]').status_code, 400
         )
 
 
+@tag("htmx")
 class BulkDeleteWiringTests(TestCase):
     """The browser-side registry must only name real models, and the middleware
     must drop the toasts of requests the browser reports itself."""

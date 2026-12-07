@@ -1,4 +1,4 @@
-.PHONY: help dev prod build stop logs logs-web shell clean db-shell status restart makemessages compilemessages test-smoke test-unit test-cov
+.PHONY: help dev prod build stop logs logs-web shell clean db-shell status restart makemessages compilemessages test-smoke test-unit test-htmx test-cov
 
 COMPOSE ?= docker compose
 # docker-compose.override.yml is the local port bind (see the .example).
@@ -58,11 +58,26 @@ clean: ## Clean up (removes volumes — data loss!)
 SMOKE_LABELS ?= leave attendance base horilla_auth employee accessibility payroll horilla_api biometric asset recruitment onboarding offboarding pms project helpdesk ohs report whatsapp facedetection geofencing horilla_documents horilla_automations horilla_backup horilla_crumbs horilla_ldap horilla_meet horilla_theme horilla_widgets horilla_views horilla_audit horilla master_import horilla_tour
 UNIT_LABELS ?= $(SMOKE_LABELS)
 
-test-smoke: ## Run CI smoke unit tests (min bar across first-party apps)
-	python manage.py test $(SMOKE_LABELS) --verbosity=1
+# Our product reaches the backend only through the REST API (/api/v1/); the
+# server-rendered HTMX pages are not on that path. Test tags:
+#   htmx           checks only an HTMX page, or a rule only the HTMX side
+#                  reaches. Left out of the runs below; `make test-htmx` runs it.
+#   htmx-security  authentication, permission, scoping, XSS, upload or
+#                  throttling checks on an HTMX route that is still served
+#                  (the candidate portal among them). Kept in every run until
+#                  those routes are switched off.
+#   htmx-port      a rule the API also relies on, still tested through the
+#                  HTMX view. Kept; to be rewritten against /api/v1/.
+HTMX_EXCLUDE ?= --exclude-tag htmx
 
-test-unit: ## Run unit-test labels (override UNIT_LABELS=...)
-	python manage.py test $(UNIT_LABELS) --verbosity=1
+test-smoke: ## Run CI smoke unit tests (min bar across first-party apps; no HTMX page tests)
+	python manage.py test $(SMOKE_LABELS) $(HTMX_EXCLUDE) --verbosity=1
+
+test-unit: ## Run unit-test labels (override UNIT_LABELS=...; no HTMX page tests)
+	python manage.py test $(UNIT_LABELS) $(HTMX_EXCLUDE) --verbosity=1
+
+test-htmx: ## Run only the HTMX page tests left out of the runs above
+	python manage.py test $(UNIT_LABELS) --tag htmx --verbosity=1
 
 # Measured 27.6% on 2026-09-01 with branch coverage on (.coveragerc). It
 # reads lower than statement coverage because untaken branches count, which
@@ -74,5 +89,5 @@ COV_SOURCE ?= leave,attendance,base,payroll,recruitment,report,horilla_auth,empl
 
 test-cov: ## Smoke suite under coverage (low fail-under floor)
 	python -m coverage erase
-	python -m coverage run --source=$(COV_SOURCE) manage.py test $(SMOKE_LABELS) --verbosity=1
+	python -m coverage run --source=$(COV_SOURCE) manage.py test $(SMOKE_LABELS) $(HTMX_EXCLUDE) --verbosity=1
 	python -m coverage report --fail-under=$(COV_FAIL_UNDER)

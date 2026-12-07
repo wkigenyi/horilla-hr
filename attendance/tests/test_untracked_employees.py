@@ -6,7 +6,7 @@ clock in, and still in the charts that count what actually happened.
 from datetime import date, time
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.dashboard import _expected_attendance_days, expected_employee_ids
@@ -91,6 +91,7 @@ class TestEmployeesWithoutAShift(TestCase):
         self.assertEqual(days[self.clocker.id], [MONDAY])  # only the day attended
         self.assertEqual(days[self.salaried.id], [])
 
+    @tag("htmx-port")
     def test_top_absentees_never_list_employees_without_a_shift(self):
         clock_in(self.clocker, MONDAY)
         absentees = self.get(
@@ -103,6 +104,7 @@ class TestEmployeesWithoutAShift(TestCase):
         self.assertNotIn(self.salaried.get_full_name(), names)
         self.assertNotIn(self.clocker.get_full_name(), names)
 
+    @tag("htmx-port")
     def test_someone_without_a_shift_who_clocks_in_counts(self):
         """The review's case: they clocked in, so they are present and expected."""
         clock_in(self.clocker, date.today())
@@ -113,6 +115,7 @@ class TestEmployeesWithoutAShift(TestCase):
         self.assertEqual(data["attendance_rate"], 50.0)
         self.assertEqual(data["expected_to_check_in"], 1)  # the worker
 
+    @tag("htmx-port")
     def test_overtime_of_someone_without_a_shift_is_still_charted(self):
         clock_in(self.clocker, MONDAY, overtime_second=3600)
         data = self.get(
@@ -126,6 +129,7 @@ class TestEmployeesWithoutAShift(TestCase):
         self.assertEqual(office["employees"], 1)
         self.assertEqual(office["total_hours"], 1.0)
 
+    @tag("htmx-port")
     def test_a_failing_overtime_query_is_logged_and_the_chart_stays_empty(self):
         """An empty chart from a broken query reads as "no overtime"; the log is the only trace."""
         with patch("attendance.models.Attendance.objects") as manager:
@@ -136,6 +140,7 @@ class TestEmployeesWithoutAShift(TestCase):
         self.assertIn("Overtime summary query failed", logs.output[0])
 
 
+@tag("htmx-port")
 class TestManagerScope(TestCase):
     def test_a_manager_sees_only_their_team(self):
         company = make_company("Scope Ltd")

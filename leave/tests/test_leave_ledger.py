@@ -3,7 +3,7 @@
 from datetime import date, datetime, timedelta
 from datetime import timezone as dt_timezone
 
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 
 
 class LeaveLedgerBuildTests(TestCase):
@@ -440,6 +440,7 @@ class ForecastNextResetTests(TestCase):
         )
 
 
+@tag("htmx")
 class LeaveLedgerViewTests(TestCase):
     def setUp(self):
         from horilla.testkit import make_company, make_employee, make_user

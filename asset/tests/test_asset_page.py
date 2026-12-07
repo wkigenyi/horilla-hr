@@ -10,7 +10,7 @@ category is picked, or created, in the asset form itself.
 
 import re
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from asset.models import Asset, AssetCategory
@@ -19,6 +19,7 @@ from horilla.testkit import make_company, make_employee, make_user
 HX = {"HTTP_HX_REQUEST": "true"}
 
 
+@tag("htmx")
 class AssetPageTests(TestCase):
     def setUp(self):
         self.user = make_user("assets-admin", password="pw", is_superuser=True)
@@ -96,6 +97,7 @@ class AssetPageTests(TestCase):
         self.assertIn("selected", option.group(0))
 
 
+@tag("htmx")
 class DefaultGroupingTests(TestCase):
     """The default grouping is for opening the page on its own, not for a filtered link."""
 
@@ -167,6 +169,7 @@ class DashboardCountsMatchTheirListsTests(TestCase):
             Asset.objects.filter(pk=asset.pk).update(asset_status=status)
             self.assets[n] = asset
 
+    @tag("htmx-port")
     def test_the_category_columns_add_up_to_the_category_total(self):
         data = self.client.get(reverse("asset-dashboard-category")).json()["categories"]
         row = next(c for c in data if c["category"] == "Laptops")
@@ -177,6 +180,7 @@ class DashboardCountsMatchTheirListsTests(TestCase):
             row["in_use"] + row["available"] + row["not_available"], row["total"]
         )
 
+    @tag("htmx")
     def test_the_currently_held_filter_leaves_out_returned_assignments(self):
         from asset.filters import AssetAllocationFilter
 

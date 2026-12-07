@@ -23,7 +23,7 @@ blocked legitimate first-run setup on a production deployment. A test asserting
 404 in production would re-assert that bug.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from base.models import Company
@@ -40,6 +40,7 @@ STEP_URL_NAMES = [
 ]
 
 
+@tag("htmx-port")
 class InitializedDatabaseRejectsSetupFlow(TestCase):
     """With a superuser that has an employee, setup is over."""
 
@@ -103,6 +104,7 @@ class InitializedDatabaseRejectsSetupFlow(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
 
+@tag("htmx-port")
 class UninitializedDatabaseAllowsSetupFlow(TestCase):
     """A genuinely fresh install must still be able to complete setup."""
 

@@ -7,7 +7,7 @@ from datetime import date
 import pandas as pd
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -334,6 +334,7 @@ class ImportViewTests(Fixture):
         return self.client.session["pay_adjustment_import"]["token"]
 
     # ---- the template and the nav ----
+    @tag("htmx-port")
     def test_the_template_is_a_sheet_with_the_columns_and_two_examples(self):
         response = self.client.get(reverse("pay-adjustment-import-template"))
         self.assertEqual(response.status_code, 200)
@@ -344,12 +345,14 @@ class ImportViewTests(Fixture):
         self.assertEqual(len(frame), 2)
         self.assertEqual(sorted(frame["Type"]), ["Arrears", "Recovery"])
 
+    @tag("htmx")
     def test_the_nav_actions_offer_import_only(self):
         html = self.client.get(reverse("pay-adjustment-nav"), **HX).content.decode()
         self.assertIn(reverse("pay-adjustment-import"), html)
         self.assertNotIn(reverse("pay-adjustment-import-template"), html)
         self.assertRegex(html, r">\s*Import\s*<")
 
+    @tag("htmx-port")
     def test_without_permission_to_add_there_is_no_import(self):
         user = make_user("noadd", is_superuser=False)
         make_employee(company=self.company, email="noadd@test.horilla", user=user)
@@ -368,6 +371,7 @@ class ImportViewTests(Fixture):
         self.assertEqual(PayAdjustment.objects.count(), 0)
 
     # ---- upload and preview ----
+    @tag("htmx")
     def test_the_modal_opens_with_the_columns_the_template_and_a_file_box(self):
         html = self.client.get(reverse("pay-adjustment-import"), **HX).content.decode()
         self.assertIn("Import Arrears &amp; Recovery", html.replace("& R", "&amp; R"))
@@ -384,6 +388,7 @@ class ImportViewTests(Fixture):
         ):
             self.assertIn(header, html)
 
+    @tag("htmx-port")
     def test_no_file_or_a_wrong_file_says_so(self):
         html = self.client.post(
             reverse("pay-adjustment-import"), {}, **HX
@@ -395,6 +400,7 @@ class ImportViewTests(Fixture):
         ).content.decode()
         self.assertIn("Upload An Excel (.xlsx) Or CSV File.", html)
 
+    @tag("htmx-port")
     def test_a_sheet_with_missing_columns_names_them(self):
         buffer = io.BytesIO()
         pd.DataFrame([["IMP001", 5]], columns=["Badge ID", "Amount"]).to_excel(
@@ -407,6 +413,7 @@ class ImportViewTests(Fixture):
         self.assertIn("The Sheet Is Missing These Columns", html)
         self.assertIn("Pay Date", html)
 
+    @tag("htmx-port")
     def test_the_preview_shows_every_row_and_what_is_wrong_and_writes_nothing(self):
         response = self.upload(
             self.good(),
@@ -422,12 +429,14 @@ class ImportViewTests(Fixture):
         self.assertIn("Download Problems", html)
         self.assertEqual(PayAdjustment.objects.count(), 0)
 
+    @tag("htmx")
     def test_a_clean_sheet_has_nothing_to_download(self):
         html = self.upload(self.good()).content.decode()
         self.assertIn("Import 1 Entry As A Draft", html)
         self.assertNotIn("Download Problems", html)
         self.assertNotIn("With Problems", html)
 
+    @tag("htmx")
     def test_a_sheet_with_nothing_good_offers_no_import(self):
         html = self.upload(self.good(**{"Badge ID": "NOBODY"})).content.decode()
         self.assertNotIn("As Draft", html)
@@ -439,6 +448,7 @@ class ImportViewTests(Fixture):
         """The toast messages the response queued."""
         return " | ".join(str(m) for m in get_messages(response.wsgi_request))
 
+    @tag("htmx-port")
     def test_confirming_saves_the_good_rows_as_drafts_and_reloads_the_list(self):
         response = self.upload(
             self.good(),
@@ -470,6 +480,7 @@ class ImportViewTests(Fixture):
         )
         self.assertFalse(PayAdjustment.objects.filter(title="Lost").exists())
 
+    @tag("htmx-port")
     def test_the_same_import_cannot_be_confirmed_twice(self):
         token = self.token(self.upload(self.good()))
         self.client.post(
@@ -481,6 +492,7 @@ class ImportViewTests(Fixture):
         self.assertIn("That Import Has Expired", again.content.decode())
         self.assertEqual(PayAdjustment.objects.count(), 1)
 
+    @tag("htmx-port")
     def test_a_wrong_or_missing_token_creates_nothing(self):
         self.upload(self.good())
         for data in ({"token": "wrong"}, {}):
@@ -490,6 +502,7 @@ class ImportViewTests(Fixture):
             self.assertIn("That Import Has Expired", html)
         self.assertEqual(PayAdjustment.objects.count(), 0)
 
+    @tag("htmx-port")
     def test_a_payslip_made_between_the_preview_and_the_confirmation_skips_that_row(
         self,
     ):
@@ -506,6 +519,7 @@ class ImportViewTests(Fixture):
         self.assertIn("Row 2", shown)
         self.assertIn("December 2026", shown)
 
+    @tag("htmx-port")
     def test_a_new_upload_replaces_the_one_waiting(self):
         first = self.token(self.upload(self.good()))
         second = self.token(self.upload(self.good(Title="Other")))
@@ -517,6 +531,7 @@ class ImportViewTests(Fixture):
         self.assertEqual(PayAdjustment.objects.count(), 0)
 
     # ---- the problems file ----
+    @tag("htmx-port")
     def test_the_problem_rows_download_as_a_sheet_with_their_errors(self):
         token = self.token(
             self.upload(
@@ -536,6 +551,7 @@ class ImportViewTests(Fixture):
         self.assertIn("No Employee Has This Badge ID.", errors)
         self.assertIn("Amount Must Be A Number More Than Zero.", errors)
 
+    @tag("htmx-port")
     def test_there_is_no_problems_file_for_a_clean_sheet_or_a_wrong_token(self):
         token = self.token(self.upload(self.good()))
         self.assertEqual(
@@ -551,6 +567,7 @@ class ImportViewTests(Fixture):
             404,
         )
 
+    @tag("htmx")
     def test_going_back_to_the_upload_step_forgets_the_waiting_import(self):
         token = self.token(self.upload(self.good()))
         html = self.client.get(

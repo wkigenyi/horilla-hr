@@ -7,7 +7,7 @@ ValueError, a 500.
 import json
 from datetime import date
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, tag
 from django.urls import reverse
 from django.http import QueryDict
 
@@ -17,6 +17,7 @@ from horilla.testkit import make_company, make_employee, make_user
 from horilla.testkit.factories import make_attendance
 
 
+@tag("htmx")
 class PostedIdsTests(SimpleTestCase):
     def test_repeated_params(self):
         self.assertEqual(posted_ids(QueryDict("ids=1&ids=2&ids=2")), [1, 2])
@@ -36,6 +37,7 @@ class PostedIdsTests(SimpleTestCase):
         self.assertEqual(parse_posted_id_list(json.dumps(json.dumps([5, 6]))), [5, 6])
 
 
+@tag("htmx")
 class AttendanceBulkDeleteTests(TestCase):
     @classmethod
     def setUpTestData(cls):

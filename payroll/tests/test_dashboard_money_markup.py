@@ -4,7 +4,7 @@ symbol is settings data. It must be escaped wherever it is written into that
 markup, and must reach the script as a JS-escaped string.
 """
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -13,6 +13,7 @@ from payroll.models.tax_models import PayrollSettings
 SYMBOL = "<b>\"'"
 
 
+@tag("htmx-security")
 class DashboardMoneyMarkupTests(TestCase):
     @classmethod
     def setUpTestData(cls):

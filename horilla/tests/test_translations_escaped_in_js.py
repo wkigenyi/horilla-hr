@@ -49,6 +49,8 @@ import re
 import unittest
 from pathlib import Path
 
+from django.test import tag
+
 SKIP_DIRS = {
     ".git",
     "__pycache__",
@@ -195,6 +197,7 @@ def problems_in(text):
     return sorted(set(found))
 
 
+@tag("htmx-security")
 class TranslationsAreEscapedInJavaScript(unittest.TestCase):
     def test_the_check_sees_the_bug(self):
         cases = [

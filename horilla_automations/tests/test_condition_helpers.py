@@ -1,6 +1,6 @@
 """Automation condition helper smoke tests."""
 
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase, tag
 from django.urls import reverse
 
 from employee.models import Employee
@@ -67,6 +67,7 @@ class ModelClassResolutionSecurityTests(SimpleTestCase):
         self.assertIs(get_model_class("recruitment.models.Candidate"), Candidate)
 
 
+@tag("htmx-security")
 class GetToFieldViewTests(TestCase):
     """The one place generate_choices() is reachable from a request."""
 

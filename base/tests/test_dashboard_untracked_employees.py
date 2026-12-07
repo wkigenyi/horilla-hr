@@ -5,7 +5,7 @@ count when they do, with the same definitions as the Attendance dashboard.
 
 from datetime import date, time
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from attendance.filters import get_expected_to_check_in
@@ -52,6 +52,7 @@ class TestDashboardWithoutShift(TestCase):
         self.client.force_login(self.boss)
         return self.client.get(reverse(name)).json()
 
+    @tag("htmx-port")
     def test_only_employees_with_a_shift_are_expected(self):
         data = self.get("dashboard-kpi-data")
         self.assertEqual(data["total_employees"], 3)  # headcount: everyone
@@ -62,6 +63,7 @@ class TestDashboardWithoutShift(TestCase):
         data = self.get("dashboard-kpi-data")
         self.assertEqual((data["absent_today"], data["attendance_rate"]), (0, 100.0))
 
+    @tag("htmx-port")
     def test_someone_without_a_shift_who_clocks_in_counts(self):
         clock_in(self.salaried)
         data = self.get("dashboard-kpi-data")
@@ -70,6 +72,7 @@ class TestDashboardWithoutShift(TestCase):
         self.assertEqual(data["absent_today"], 1)  # the worker
         self.assertEqual(data["attendance_rate"], 50.0)
 
+    @tag("htmx-port")
     def test_both_dashboards_count_checked_in_the_same_way(self):
         clock_in(self.worker)
         clock_in(self.salaried)

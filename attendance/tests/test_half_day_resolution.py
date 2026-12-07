@@ -9,7 +9,7 @@ already counted its other half as absent; this makes the regularised one agree.
 
 import datetime
 
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from attendance.models import AttendanceConflictResolution
 from attendance.views.summary import build_monthly_summary
@@ -175,6 +175,7 @@ class HalfAbsentResolutionTests(HalfDayResolutionMixin, TestCase):
         self.assertEqual(context["cal_summary"]["half_absent"], 1)
         self.assertEqual(context["cal_summary"]["half_present"], 0)
 
+    @tag("htmx-port")
     def test_it_is_a_choice_on_the_resolution_and_is_accepted_by_the_resolve_view(self):
         from django.urls import reverse
 
@@ -250,6 +251,7 @@ class SplitDayTests(HalfDayResolutionMixin, TestCase):
         self.assertEqual(cell["split_label"], "Half Paid Leave + Half Absent")
         self.assertEqual(context["cal_summary"]["split"], 1)
 
+    @tag("htmx-port")
     def test_the_resolve_view_saves_a_valid_split_and_refuses_a_bad_one(self):
         from django.urls import reverse
 
@@ -423,6 +425,7 @@ class HalfDayLeaveNaturalTests(HalfDayLeaveNaturalMixin, TestCase):
         self.assertEqual(cell["split_style"], "--h1:#93c5fd;--h2:#86efac")
         self.assertFalse(cell["is_conflict"])
 
+    @tag("htmx")
     def test_absent_popover_lists_the_half_absent_day(self):
         from django.urls import reverse
 
@@ -504,6 +507,7 @@ class CalendarStripTests(HalfDayLeaveNaturalMixin, TestCase):
         self.assertEqual((strip["paid_leave"], strip["absent"]), (0.5, 0.5))
 
 
+@tag("htmx")
 class PopoverStatusTests(PopoverPanelMixin, TestCase):
     """The day popover says what the day is, in the colours of its halves."""
 
@@ -561,6 +565,7 @@ class ShortHalfTests(HalfDayLeaveNaturalMixin, TestCase):
         self.assertEqual((row["present"], row["absent"]), (0.5, 0.5))
 
 
+@tag("htmx")
 class StatusChoiceDefaultTests(PopoverPanelMixin, TestCase):
     """The status choice opens on what the day actually is."""
 
@@ -673,6 +678,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
             status="approved",
         )
 
+    @tag("htmx")
     def test_an_unresolved_leave_clash_can_be_saved_as_it_stands(self):
         self._full_leave()
         self._attend("08:00")
@@ -681,6 +687,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
         self.assertIn('data-conflict-title="Resolve This Conflict?"', html)
         self.assertNotRegex(html, r'id="crp-save"\s+disabled')
 
+    @tag("htmx")
     def test_a_resolved_clash_does_not_settle_again(self):
         from attendance.models import AttendanceConflictResolution
 
@@ -694,6 +701,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
         )
         self.assertNotIn('data-conflict="1"', self._panel())
 
+    @tag("htmx")
     def test_an_unresolved_leave_clash_is_titled_as_a_conflict(self):
         self._full_leave()
         self._attend("08:00")
@@ -702,6 +710,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
         self.assertNotIn("Settled By Regularization", html)
         self.assertIn("background:#dbeafe;color:#1e40af", html)  # the Paid Leave pill
 
+    @tag("htmx")
     def test_a_regularized_leave_clash_is_overridden_and_no_longer_a_conflict(self):
         from attendance.models import AttendanceConflictResolution
 
@@ -721,6 +730,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
         # Only that it was settled: the leave block itself is gone.
         self.assertNotIn("background:#dbeafe;color:#1e40af", html)
 
+    @tag("htmx")
     def test_hours_up_to_24_are_saved(self):
         from attendance.models import AttendanceDailyHours
 
@@ -732,6 +742,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
             )
             self.assertEqual(saved.hours_second, seconds)
 
+    @tag("htmx")
     def test_more_than_24_hours_is_refused_and_nothing_is_saved(self):
         from attendance.models import AttendanceDailyHours
 
@@ -743,6 +754,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
             AttendanceDailyHours.objects.filter(employee_id=self.employee).exists()
         )
 
+    @tag("htmx")
     def test_unreadable_hours_are_refused(self):
         for raw in ("abc", "8:75", ""):
             self.assertEqual(self._hours(raw).status_code, 400, raw)
@@ -757,6 +769,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
         self.assertEqual(context["cal_summary"]["absent"], 1)
         self.assertNotIn("short", context["cal_summary"])
 
+    @tag("htmx")
     def test_the_absent_popover_lists_short_hours_days_with_what_was_worked(self):
         from django.urls import reverse
 
@@ -775,6 +788,7 @@ class DayHoursSaveTests(PopoverPanelMixin, TestCase):
         self.assertContains(response, "Wed, 02 Sep 2026")
         self.assertContains(response, "Short hours 1h 00m / 8h 00m")
 
+    @tag("htmx")
     def test_a_half_day_of_hours_is_not_listed_as_a_short_day(self):
         from django.urls import reverse
 

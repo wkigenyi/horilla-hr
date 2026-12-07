@@ -16,7 +16,7 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 from django.urls import reverse
 
 from employee.models import Employee
@@ -61,6 +61,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         client.force_login(employee.employee_user_id)
         return client
 
+    @tag("htmx-port")
     def test_cannot_delete_the_last_superuser(self):
         admin = self._superuser_employee("only-admin")
         client = self._client_as(admin)
@@ -79,6 +80,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
             "the last superuser's login must survive the delete attempt",
         )
 
+    @tag("htmx-port")
     def test_can_delete_a_superuser_when_another_remains(self):
         admin_a = self._superuser_employee("admin-a")
         admin_b = self._superuser_employee("admin-b")
@@ -95,6 +97,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         )
         self.assertTrue(Employee.objects.filter(pk=admin_a.pk).exists())
 
+    @tag("htmx-port")
     def test_can_still_delete_an_ordinary_employee(self):
         admin = self._superuser_employee("admin-c")
         staffer = make_employee(
@@ -113,6 +116,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
             "non-superuser deletes must be unaffected by the new guard",
         )
 
+    @tag("htmx-security")
     def test_bulk_delete_refuses_the_last_superuser(self):
         admin = self._superuser_employee("bulk-only-admin")
         client = self._client_as(admin)
@@ -125,6 +129,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         self.assertTrue(Employee.objects.filter(pk=admin.pk).exists())
         self.assertTrue(User.objects.filter(pk=admin.employee_user_id.pk).exists())
 
+    @tag("htmx-security")
     def test_bulk_delete_allows_one_superuser_to_survive(self):
         admin_a = self._superuser_employee("bulk-admin-a")
         admin_b = self._superuser_employee("bulk-admin-b")
@@ -166,6 +171,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
             "bulk delete must stop short of removing every superuser",
         )
 
+    @tag("htmx-security")
     def test_bulk_delete_skips_own_employee_but_deletes_others(self):
         admin_a = self._superuser_employee("self-admin-a")
         admin_b = self._superuser_employee("self-admin-b")
@@ -185,6 +191,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         self.assertFalse(Employee.objects.filter(pk=staffer.pk).exists())
         self.assertFalse(Employee.objects.filter(pk=admin_b.pk).exists())
 
+    @tag("htmx-port")
     def test_bulk_archive_skips_own_employee_but_archives_others(self):
         admin_a = self._superuser_employee("arch-admin-a")
         self._superuser_employee("arch-admin-b")
@@ -203,6 +210,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         self.assertTrue(admin_a.is_active)
         self.assertFalse(staffer.is_active)
 
+    @tag("htmx-security")
     def test_bulk_delete_reports_blocked_employees_in_the_summary(self):
         admin = self._superuser_employee("sum-admin")
         blocked = self._blocked("sum-blocked@test.horilla", "Blocked")
@@ -219,6 +227,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         # Own employee + the blocked one: total = deleted + failed = selected.
         self.assertEqual(data["failed"], 2)
 
+    @tag("htmx-security")
     def test_bulk_delete_removes_many_and_reports_counts(self):
         admin = self._superuser_employee("many-admin")
         free = []
@@ -243,6 +252,7 @@ class LastSuperuserDeleteGuardTests(TestCase):
         self.assertTrue(Employee.objects.filter(pk=blocked.pk).exists())
         self.assertTrue(Employee.objects.filter(pk=admin.pk).exists())
 
+    @tag("htmx-port")
     def test_employee_without_a_user_does_not_raise(self):
         """employee_user_id is nullable -- the guard must tolerate None."""
         self._superuser_employee("solo-admin")  # keeps count() >= 1 either way

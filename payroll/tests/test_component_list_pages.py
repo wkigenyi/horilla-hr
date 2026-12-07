@@ -18,7 +18,7 @@ because the second bug is precisely a case where each half was individually
 reasonable and only the pairing was wrong.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 from horilla.testkit import make_company, make_employee, make_user
@@ -36,6 +36,7 @@ PAGES = [
 ]
 
 
+@tag("htmx")
 class ComponentListPageTests(TestCase):
     def setUp(self):
         user = make_user("listadmin", is_superuser=True)

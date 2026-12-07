@@ -6,7 +6,7 @@ import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, tag
 from django.urls import Resolver404, resolve, reverse
 
 from base.dashboard import _normalize_dashboard_chart_prefs
@@ -138,6 +138,7 @@ class PrefsMigrationTests(SimpleTestCase):
         self.assertFalse(_charts_use_modern_prefs([]))
 
 
+@tag("htmx")
 class ModernDashboardFetchInventoryTests(TestCase):
     """The dashboard page must only call data endpoints that exist."""
 

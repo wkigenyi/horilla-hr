@@ -7,7 +7,7 @@ from the browser. Both go through ``_export_part_allowed``.
 import json
 
 from django.contrib.auth.models import Permission
-from django.test import Client, RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase, tag
 from django.urls import reverse
 
 from employee.models import Employee, EmployeeBankDetails
@@ -60,6 +60,7 @@ class ExportAndSearchScopeTests(TestCase):
 
     # -- export -------------------------------------------------------------
 
+    @tag("htmx-security")
     def test_part_rules(self):
         user = type(self.user).objects.get(pk=self.user.pk)
         for part in ("account_number", "bank_name", "employee_bank_details", "net_pay"):
@@ -69,17 +70,20 @@ class ExportAndSearchScopeTests(TestCase):
         for part in ("employee_first_name", "email", "job_position_id"):
             self.assertTrue(_export_part_allowed(user, part), part)
 
+    @tag("htmx-security")
     def test_permission_opens_the_financial_parts(self):
         user = self._grant("view_employeebankdetails")
         self.assertTrue(_export_part_allowed(user, "account_number"))
         self.assertFalse(_export_part_allowed(user, "net_pay"))
 
+    @tag("htmx-security")
     def test_export_blanks_bank_details_without_the_permission(self):
         user = type(self.user).objects.get(pk=self.user.pk)
         text = self._export_text(user)
         self.assertIn("Fields", text)
         self.assertNotIn(ACCOUNT, text)
 
+    @tag("htmx-security")
     def test_export_includes_bank_details_with_the_permission(self):
         text = self._export_text(self._grant("view_employeebankdetails"))
         self.assertIn(ACCOUNT, text)

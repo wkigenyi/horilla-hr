@@ -6,7 +6,7 @@ from datetime import date
 
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 from django.utils import timezone
 
@@ -516,6 +516,7 @@ class BulkChangeTests(Fixture):
         )
 
 
+@tag("htmx")
 class BulkFormTests(Fixture):
     def test_something_must_be_chosen(self):
         self.assertFalse(PayAdjustmentBulkForm({}).is_valid())
@@ -582,17 +583,20 @@ class FilterTests(Fixture):
         queryset = PayAdjustmentFilter(params, queryset=PayAdjustment.objects.all()).qs
         return sorted(entry.title for entry in queryset)
 
+    @tag("htmx")
     def test_no_filter_lists_everything(self):
         self.assertEqual(
             self.titles(), ["Arrears Row", "Confirmed Row", "Recovery Row"]
         )
 
+    @tag("htmx")
     def test_by_type_and_by_status(self):
         self.assertEqual(self.titles(kind="recovery"), ["Recovery Row"])
         self.assertEqual(self.titles(kind="arrears"), ["Arrears Row", "Confirmed Row"])
         self.assertEqual(self.titles(status="approved"), ["Confirmed Row"])
         self.assertEqual(self.titles(status="draft"), ["Arrears Row", "Recovery Row"])
 
+    @tag("htmx")
     def test_by_employee_name_or_badge(self):
         bea = self.bea
         self.assertEqual(
@@ -601,6 +605,7 @@ class FilterTests(Fixture):
         self.assertEqual(self.titles(name_or_badge=bea.badge_id), ["Recovery Row"])
         self.assertEqual(self.titles(name_or_badge="Nobody Atall"), [])
 
+    @tag("htmx")
     def test_several_names_or_badge_ids_can_be_given_with_commas(self):
         both = f"{self.adam.badge_id}, {self.bea.badge_id}"
         self.assertEqual(
@@ -611,12 +616,14 @@ class FilterTests(Fixture):
             self.titles(name_or_badge=f"{self.bea.badge_id},, Nobody"), ["Recovery Row"]
         )
 
+    @tag("htmx")
     def test_by_the_employees_email(self):
         self.assertEqual(self.titles(email="bea-adj"), ["Recovery Row"])
         self.assertEqual(
             self.titles(email="adam-adj"), ["Arrears Row", "Confirmed Row"]
         )
 
+    @tag("htmx")
     def test_by_the_employees_work_info(self):
         from base.models import Department, JobPosition
 
@@ -646,6 +653,7 @@ class FilterTests(Fixture):
             ["Arrears Row", "Confirmed Row", "Recovery Row"],
         )
 
+    @tag("htmx")
     def test_by_amount_range(self):
         self.entry(title="Big Row", amount=5000.0)
         everyone = ["Arrears Row", "Confirmed Row", "Recovery Row"]
@@ -662,6 +670,7 @@ class FilterTests(Fixture):
             sorted(everyone + ["Big Row"]),
         )
 
+    @tag("htmx")
     def test_by_title_and_reason(self):
         self.entry(title="Bonus Catch Up", reason="Missed in the last cycle")
         self.assertEqual(
@@ -672,6 +681,7 @@ class FilterTests(Fixture):
         )
         self.assertEqual(self.titles(("reason", "icontains", "nothing like this")), [])
 
+    @tag("htmx-security")
     def test_a_row_cannot_name_a_field_or_lookup_outside_the_list(self):
         everyone = ["Arrears Row", "Confirmed Row", "Recovery Row"]
         self.assertEqual(
@@ -679,6 +689,7 @@ class FilterTests(Fixture):
         )
         self.assertEqual(self.titles(("amount", "regex", ".*")), everyone)
 
+    @tag("htmx")
     def test_by_tax_setting(self):
         self.entry(title="Taxed", tax_treatment=True)
         self.entry(title="Untaxed", tax_treatment=False)
@@ -689,12 +700,14 @@ class FilterTests(Fixture):
             ["Arrears Row", "Confirmed Row", "Recovery Row"],
         )
 
+    @tag("htmx")
     def test_by_who_confirmed_it(self):
         self.confirmed.approved_by = self.bea
         self.confirmed.save()
         self.assertEqual(self.titles(approved_by=[self.bea.pk]), ["Confirmed Row"])
         self.assertEqual(self.titles(approved_by=[self.adam.pk]), [])
 
+    @tag("htmx")
     def test_by_when_it_was_confirmed(self):
         today = timezone.localdate().isoformat()
         self.assertEqual(self.titles(("confirmed_on", "gte", today)), ["Confirmed Row"])
@@ -703,6 +716,7 @@ class FilterTests(Fixture):
         )
         self.assertEqual(self.titles(("confirmed_on", "lte", "2000-01-01")), [])
 
+    @tag("htmx")
     def test_by_pay_date_range(self):
         everyone = ["Arrears Row", "Confirmed Row", "Recovery Row"]
         self.assertEqual(
@@ -725,6 +739,7 @@ class FilterTests(Fixture):
         )
         self.assertEqual(self.titles(("pay_date", "gte", "2027-03-01")), [])
 
+    @tag("htmx")
     def test_by_where_it_was_applied(self):
         self.assertEqual(
             self.titles(applied="not_applied"), ["Arrears Row", "Recovery Row"]
@@ -738,6 +753,7 @@ class FilterTests(Fixture):
             self.titles(applied="not_applied"), ["Arrears Row", "Recovery Row"]
         )
 
+    @tag("htmx")
     def test_filters_combine(self):
         self.assertEqual(
             self.titles(kind="arrears", status="approved"), ["Confirmed Row"]
@@ -747,6 +763,7 @@ class FilterTests(Fixture):
             self.titles(kind="arrears", applied="pending"), ["Confirmed Row"]
         )
 
+    @tag("htmx")
     def test_search_still_works_beside_the_filters(self):
         self.assertEqual(self.titles(search="Recovery"), ["Recovery Row"])
         self.assertEqual(
@@ -794,11 +811,13 @@ class ViewTests(Fixture):
         return self.client.post(url, data, **HX)
 
     # ---- the tab, nav and list ----
+    @tag("htmx")
     def test_the_tab_embeds_the_nav_and_the_list_container(self):
         html = self.get("payroll-settings-pay-adjustment-tab")
         self.assertIn(reverse("pay-adjustment-nav"), html)
         self.assertIn('id="payAdjustmentListContainer"', html)
 
+    @tag("htmx")
     def test_the_list_is_tightened_to_one_slim_line_per_entry(self):
         html = self.get("payroll-settings-pay-adjustment-tab")
         self.assertIn("#payAdjustmentListContainer table td", html)
@@ -808,6 +827,7 @@ class ViewTests(Fixture):
         self.assertIn("padding: 1px 9px", row)
         self.assertNotIn("px-2.5 py-1", row)
 
+    @tag("htmx")
     def test_the_tab_is_listed_in_configuration_before_payslip_auto_generation(self):
         html = self.get("payroll-settings-tab-view")
         self.assertIn(reverse("payroll-settings-pay-adjustment-tab"), html)
@@ -817,12 +837,14 @@ class ViewTests(Fixture):
             html.index(reverse("payroll-settings-auto-payslip-tab")),
         )
 
+    @tag("htmx")
     def test_the_nav_has_the_title_search_and_create(self):
         html = self.get("pay-adjustment-nav")
         self.assertIn("Arrears &amp; Recovery", html)
         self.assertIn(reverse("create-pay-adjustment"), html)
         self.assertIn('name="search"', html)
 
+    @tag("htmx")
     def test_the_filter_panel_closes_every_div_it_opens(self):
         """An unbalanced panel pushes the nav's Filter, Actions and Create buttons out of line."""
         source = open(
@@ -830,6 +852,7 @@ class ViewTests(Fixture):
         ).read()
         self.assertEqual(source.count("<div"), source.count("</div>"))
 
+    @tag("htmx")
     def test_the_nav_has_a_filter_panel_with_every_filter(self):
         html = self.get("pay-adjustment-nav")
         self.assertIn("filterForm", html)
@@ -892,6 +915,7 @@ class ViewTests(Fixture):
         for label in ("Amount", "Pay Date", "Confirmed On", "Title", "Reason"):
             self.assertIn(f'"label": "{label}"', html, label)
 
+    @tag("htmx")
     def test_the_nav_offers_group_by_with_every_field(self):
         from payroll.cbv.pay_adjustments import GROUP_BY_FIELDS
 
@@ -909,6 +933,7 @@ class ViewTests(Fixture):
                 + r"\s*<",
             )
 
+    @tag("htmx")
     def test_the_list_and_the_nav_group_by_the_same_fields(self):
         from payroll.cbv.pay_adjustments import (
             GROUP_BY_FIELDS,
@@ -920,6 +945,7 @@ class ViewTests(Fixture):
         self.assertEqual(PayAdjustmentNav.group_by_fields, GROUP_BY_FIELDS)
         self.assertEqual(PayAdjustmentNav.nested_group_by_fields, GROUP_BY_FIELDS)
 
+    @tag("htmx")
     def test_the_list_groups_by_each_field_and_keeps_every_entry(self):
         from payroll.cbv.pay_adjustments import GROUP_BY_FIELDS
 
@@ -944,6 +970,7 @@ class ViewTests(Fixture):
         self.assertIn("Confirmed", by_status)
         self.assertNotIn(">approved<", by_status)
 
+    @tag("htmx")
     def test_the_list_obeys_the_filters(self):
         self.entry(title="Plain Arrears")
         self.entry("recovery", title="Plain Recovery", employee_id=self.bea)
@@ -960,6 +987,7 @@ class ViewTests(Fixture):
         )
         self.assertNotIn("Plain Arrears", later)
 
+    @tag("htmx")
     def test_the_list_shows_entries_and_searches_them(self):
         self.entry(title="Findable Entry")
         self.entry(title="Other Entry", employee_id=self.bea)
@@ -968,6 +996,7 @@ class ViewTests(Fixture):
         self.assertIn("Findable Entry", searched)
         self.assertNotIn("Other Entry", searched)
 
+    @tag("htmx")
     def test_the_list_has_just_the_essential_columns_and_where_it_was_applied(self):
         self.entry()
         html = self.get("pay-adjustment-list-view")
@@ -984,6 +1013,7 @@ class ViewTests(Fixture):
         for gone in ("Period", "Actions", "Instalments", "Balance Left"):
             self.assertNotRegex(html, r">\s*" + gone + r"\s*<", gone)
 
+    @tag("htmx")
     def test_the_status_column_is_a_draft_or_confirmed_dropdown(self):
         draft = self.entry(title="Draft Row")
         confirmed = self.entry(title="Confirmed Row")
@@ -1001,6 +1031,7 @@ class ViewTests(Fixture):
         self.assertIn("data-asking", tab)
         self.assertNotIn("Cancelled", html)
 
+    @tag("htmx")
     def test_the_applied_in_column_shows_the_payslip_or_pending_or_a_dash(self):
         draft = self.entry(title="Draft Row")
         waiting = self.entry(title="Waiting Row", employee_id=self.bea)
@@ -1031,6 +1062,7 @@ class ViewTests(Fixture):
         for gone in ("document-outline", "time-outline"):
             self.assertNotIn(f'name="{gone}"', html, gone)
 
+    @tag("htmx")
     def test_the_applied_in_column_is_the_last_one(self):
         self.entry()
         html = self.get("pay-adjustment-list-view")
@@ -1054,6 +1086,7 @@ class ViewTests(Fixture):
         get_path = re.search(r'hx-post="/(get-bulk-update-[^"]+)"', html).group(1)
         return get_path, get_path.replace("get-bulk-update", "post-bulk-update")
 
+    @tag("htmx")
     def test_the_list_has_row_checkboxes_and_an_update_button(self):
         entries = [self.entry(title=f"Row {n}") for n in range(3)]
         html = self.get("pay-adjustment-list-view")
@@ -1073,6 +1106,7 @@ class ViewTests(Fixture):
             **extra,
         )
 
+    @tag("htmx")
     def test_the_actions_menu_offers_delete_through_the_shared_dialogs(self):
         html = self.get("pay-adjustment-nav")
         self.assertRegex(html, r">\s*Delete\s*<")
@@ -1081,6 +1115,7 @@ class ViewTests(Fixture):
         self.assertIn("confirmBulkDelete", tab)
         self.assertIn(reverse("pay-adjustment-bulk-delete"), tab)
 
+    @tag("htmx")
     def test_bulk_delete_removes_drafts_and_names_what_it_could_not(self):
         drafts = [
             self.entry(title="One"),
@@ -1101,17 +1136,20 @@ class ViewTests(Fixture):
         self.assertIn("Move A Confirmed Entry Back To Draft", shown)
         self.assertIn("It Is Already On A Payslip", shown)
 
+    @tag("htmx")
     def test_bulk_delete_without_ids_is_refused(self):
         self.assertEqual(
             self.client.post(reverse("pay-adjustment-bulk-delete"), {}).status_code, 400
         )
 
+    @tag("htmx-security")
     def test_bulk_delete_needs_the_delete_permission(self):
         entry = self.entry()
         self.client.force_login(make_user("nodelete"))
         self.bulk_delete([entry])
         self.assertTrue(PayAdjustment.objects.filter(pk=entry.pk).exists())
 
+    @tag("htmx")
     def test_the_status_of_an_entry_on_a_payslip_is_locked_in_the_list(self):
         entry = self.entry(title="Paid Row")
         entry.approve()
@@ -1120,6 +1158,7 @@ class ViewTests(Fixture):
         html = self.get("pay-adjustment-list-view")
         self.assertEqual(html.count("So Its Status Is Locked"), 1)
 
+    @tag("htmx")
     def test_the_update_form_offers_status_the_tax_setting_and_the_date(self):
         entries = [self.entry(title="One"), self.entry(title="Two")]
         get_path, _post = self.bulk_paths()
@@ -1142,6 +1181,7 @@ class ViewTests(Fixture):
         self.assertIn("oh-input w-100", html)
         self.assertNotIn("Save And Add Another", html)
 
+    @tag("htmx-port")
     def test_updating_the_selected_entries_changes_each_by_the_rules_of_one(self):
         drafts = [
             self.entry(title="One"),
@@ -1171,6 +1211,7 @@ class ViewTests(Fixture):
             (confirmed.tax_treatment, confirmed.pay_date), (None, date(2026, 12, 5))
         )
 
+    @tag("htmx-port")
     def test_the_update_form_sends_taxable_to_arrears_and_pre_tax_to_recoveries(self):
         arrears = self.entry(title="Arrears Row")
         recovery = self.entry("recovery", title="Recovery Row", employee_id=self.bea)
@@ -1188,6 +1229,7 @@ class ViewTests(Fixture):
         recovery.refresh_from_db()
         self.assertEqual((arrears.tax_treatment, recovery.tax_treatment), (False, True))
 
+    @tag("htmx-port")
     def test_confirming_the_selected_entries_from_the_update_form(self):
         drafts = [
             self.entry(title="One"),
@@ -1204,6 +1246,7 @@ class ViewTests(Fixture):
             self.assertEqual(draft.status, "approved")
             self.assertIsNotNone(draft.pay_line())
 
+    @tag("htmx-port")
     def test_the_update_form_with_nothing_chosen_or_nothing_selected_changes_nothing(
         self,
     ):
@@ -1216,6 +1259,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual(entry.status, "draft")
 
+    @tag("htmx")
     def test_there_are_no_row_action_buttons(self):
         self.entry()
         html = self.get("pay-adjustment-list-view")
@@ -1224,6 +1268,7 @@ class ViewTests(Fixture):
         self.assertNotIn("/delete-pay-adjustment/", html)
 
     # ---- the status dropdown and delete ----
+    @tag("htmx-port")
     def test_the_dropdown_confirms_and_sends_back_to_draft(self):
         for kind, line in (("arrears", "allowance_id"), ("recovery", "deduction_id")):
             entry = self.entry(kind, title=f"{kind} row")
@@ -1239,6 +1284,7 @@ class ViewTests(Fixture):
             self.assertEqual(entry.status, "draft")
             self.assertIsNone(getattr(entry, line))
 
+    @tag("htmx-port")
     def test_the_dropdown_says_so_when_the_status_is_already_that(self):
         entry = self.entry()
         entry.approve()
@@ -1251,6 +1297,7 @@ class ViewTests(Fixture):
         self.assertIn("Already", shown)
         self.assertNotIn("Only A Draft", shown)
 
+    @tag("htmx-port")
     def test_a_confirmed_entry_not_yet_on_a_payslip_goes_back_to_draft(self):
         entry = self.entry()
         entry.approve()
@@ -1263,6 +1310,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual(entry.status, "draft")
 
+    @tag("htmx-port")
     def test_the_dropdown_cannot_undo_what_a_payslip_carries(self):
         entry = self.entry()
         entry.approve()
@@ -1275,6 +1323,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual(entry.status, "approved")
 
+    @tag("htmx-port")
     def test_the_dropdown_refuses_a_closed_month_and_a_bad_value(self):
         entry = self.entry()
         self.payslip(self.adam, date(2026, 12, 1), date(2026, 12, 31))
@@ -1284,6 +1333,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual(entry.status, "draft")
 
+    @tag("htmx")
     def test_the_endpoints_only_accept_a_post(self):
         entry = self.entry()
         self.assertEqual(
@@ -1299,6 +1349,7 @@ class ViewTests(Fixture):
             405,
         )
 
+    @tag("htmx-port")
     def test_delete_works_for_a_draft_and_not_for_a_confirmed_entry(self):
         draft = self.entry(title="Gone")
         confirmed = self.entry(title="Kept")
@@ -1309,6 +1360,7 @@ class ViewTests(Fixture):
         self.assertTrue(PayAdjustment.objects.filter(title="Kept").exists())
 
     # ---- the form ----
+    @tag("htmx")
     def test_the_form_is_the_pay_adjustment_template_and_has_no_instalments(self):
         html = self.get("create-pay-adjustment")
         self.assertIn('id="payAdjustmentFormRoot"', html)
@@ -1323,6 +1375,7 @@ class ViewTests(Fixture):
         ):
             self.assertNotIn(gone, html, gone)
 
+    @tag("htmx")
     def test_the_form_has_the_same_fields_for_both_types_in_order(self):
         self.assertEqual(
             list(PayAdjustmentForm().fields),
@@ -1351,6 +1404,7 @@ class ViewTests(Fixture):
         ]
         self.assertEqual(order, sorted(order))
 
+    @tag("htmx")
     def test_the_tax_setting_is_just_yes_or_no_and_relabels_with_the_type(self):
         form = PayAdjustmentForm()
         self.assertEqual(
@@ -1364,12 +1418,14 @@ class ViewTests(Fixture):
         self.assertIn('data-pretax-label="Pre-Tax"', html)
         self.assertIn('kind.value === "recovery" ? root.dataset.pretaxLabel', html)
 
+    @tag("htmx-port")
     def test_the_tax_setting_has_to_be_chosen(self):
         data = self.data(title="No Tax Choice")
         del data["tax_treatment"]
         self.save(data)
         self.assertFalse(PayAdjustment.objects.filter(title="No Tax Choice").exists())
 
+    @tag("htmx-port")
     def test_the_tax_setting_saves_per_entry_and_reaches_the_pay_line(self):
         self.save(
             self.data(title="Not Taxable", tax_treatment="false", status="approved")
@@ -1400,6 +1456,7 @@ class ViewTests(Fixture):
         self.assertIs(pre_tax.tax_treatment, True)
         self.assertTrue(pre_tax.deduction_id.is_pretax)
 
+    @tag("htmx")
     def test_a_new_form_starts_not_taxable_for_arrears_and_pre_tax_for_a_recovery(self):
         self.assertEqual(PayAdjustmentForm().initial["tax_treatment"], "false")
         self.assertEqual(
@@ -1407,12 +1464,14 @@ class ViewTests(Fixture):
             "true",
         )
 
+    @tag("htmx")
     def test_a_new_form_follows_the_standard_setting_when_it_is_changed(self):
         template = Allowance.objects.entire().get(system_key="arrears")
         template.is_taxable = True
         template.save()
         self.assertEqual(PayAdjustmentForm().initial["tax_treatment"], "true")
 
+    @tag("htmx")
     def test_an_older_entry_without_a_choice_opens_at_the_standard_or_its_employees_exception(
         self,
     ):
@@ -1428,12 +1487,14 @@ class ViewTests(Fixture):
             PayAdjustmentForm(instance=excepted).initial["tax_treatment"], "true"
         )
 
+    @tag("htmx")
     def test_an_entrys_own_choice_is_what_its_form_opens_at(self):
         entry = self.entry(tax_treatment=False)
         self.assertEqual(
             PayAdjustmentForm(instance=entry).initial["tax_treatment"], "false"
         )
 
+    @tag("htmx")
     def test_the_page_is_given_the_standard_and_each_employees_exception_to_suggest_from(
         self,
     ):
@@ -1458,6 +1519,7 @@ class ViewTests(Fixture):
         self.assertIn("data-tax-defaults=", html)
         self.assertIn("function suggest()", html)
 
+    @tag("htmx-port")
     def test_the_tax_setting_can_be_changed_after_going_back_to_draft_and_confirmed_again(
         self,
     ):
@@ -1469,6 +1531,7 @@ class ViewTests(Fixture):
         entry.approve()
         self.assertTrue(entry.allowance_id.is_taxable)
 
+    @tag("htmx")
     def test_the_status_choices_are_draft_and_confirmed(self):
         form = PayAdjustmentForm()
         self.assertEqual(
@@ -1477,6 +1540,7 @@ class ViewTests(Fixture):
         )
         self.assertEqual(form.initial["status"], "draft")
 
+    @tag("htmx-port")
     def test_either_type_saves_as_a_draft(self):
         for kind in ("arrears", "recovery"):
             self.save(self.data(kind=kind, title=f"{kind} draft", amount="600"))
@@ -1486,6 +1550,7 @@ class ViewTests(Fixture):
             )
             self.assertIsNone(entry.pay_line())
 
+    @tag("htmx-port")
     def test_the_date_and_amount_are_needed_for_either_type(self):
         for kind in ("arrears", "recovery"):
             self.save(
@@ -1495,6 +1560,7 @@ class ViewTests(Fixture):
                 PayAdjustment.objects.filter(title=f"Missing {kind}").exists()
             )
 
+    @tag("htmx")
     def test_saving_a_new_entry_as_confirmed_makes_the_pay_line(self):
         self.save(self.data(status="approved"))
         entry = PayAdjustment.objects.get(title="Status Entry")
@@ -1505,17 +1571,20 @@ class ViewTests(Fixture):
             PayAdjustment.objects.get(title="Taken").deduction_id.amount, 700.0
         )
 
+    @tag("htmx-port")
     def test_the_form_refuses_a_closed_month(self):
         self.payslip(self.adam, date(2026, 12, 1), date(2026, 12, 31))
         self.save(self.data(title="Too Late"))
         self.assertFalse(PayAdjustment.objects.filter(title="Too Late").exists())
 
+    @tag("htmx-port")
     def test_a_draft_can_be_confirmed_from_its_form(self):
         draft = self.entry(title="Draft One")
         self.save(self.data(title="Draft One", status="approved"), draft.pk)
         draft.refresh_from_db()
         self.assertEqual(draft.status, "approved")
 
+    @tag("htmx-port")
     def test_a_confirmed_entry_locks_everything_but_the_status(self):
         entry = self.entry()
         entry.approve()
@@ -1537,6 +1606,7 @@ class ViewTests(Fixture):
             (entry.status, entry.title, entry.amount), ("approved", "Back Pay", 1000.0)
         )
 
+    @tag("htmx")
     def test_the_locked_dropdowns_keep_the_boxed_look_of_the_other_locked_fields(self):
         entry = self.entry()
         entry.approve()
@@ -1556,6 +1626,7 @@ class ViewTests(Fixture):
         )
         self.assertNotIn("oh-select--boxed-locked", draft_html)
 
+    @tag("htmx")
     def test_picking_draft_on_a_confirmed_entry_saves_the_edits_in_the_same_go(self):
         entry = self.entry()
         entry.approve()
@@ -1578,6 +1649,7 @@ class ViewTests(Fixture):
         self.assertIsNone(entry.allowance_id)
         self.assertFalse(Allowance.objects.entire().filter(pk=line_id).exists())
 
+    @tag("htmx-port")
     def test_the_edits_posted_with_draft_must_be_for_an_open_month(self):
         entry = self.entry()
         entry.approve()
@@ -1593,6 +1665,7 @@ class ViewTests(Fixture):
         )
         self.assertIsNotNone(entry.allowance_id)
 
+    @tag("htmx-port")
     def test_edits_posted_without_draft_are_still_ignored_on_a_confirmed_entry(self):
         entry = self.entry()
         entry.approve()
@@ -1600,6 +1673,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual((entry.title, entry.amount), ("Back Pay", 1000.0))
 
+    @tag("htmx")
     def test_the_confirmed_form_unlocks_its_fields_when_draft_is_picked(self):
         entry = self.entry()
         entry.approve()
@@ -1611,6 +1685,7 @@ class ViewTests(Fixture):
         )
         self.assertNotIn('data-locked="1"', draft_html)
 
+    @tag("htmx-port")
     def test_a_confirmed_entry_goes_back_to_draft_from_its_form_and_can_then_be_edited(
         self,
     ):
@@ -1624,6 +1699,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual((entry.title, entry.amount), ("Edited", 42.0))
 
+    @tag("htmx-port")
     def test_paid_arrears_cannot_go_back_to_draft_from_the_form(self):
         entry = self.entry()
         entry.approve()
@@ -1632,6 +1708,7 @@ class ViewTests(Fixture):
         entry.refresh_from_db()
         self.assertEqual(entry.status, "approved")
 
+    @tag("htmx")
     def test_the_form_has_a_delete_button_only_for_a_draft(self):
         draft = self.entry(title="Draft Form")
         confirmed = self.entry(title="Confirmed Form")

@@ -5,10 +5,11 @@ request.session.session_key (None) and raise a TypeError, a 500 instead of the
 login redirect.
 """
 
-from django.test import TestCase
+from django.test import TestCase, tag
 from django.urls import reverse
 
 
+@tag("htmx-security")
 class AnonymousTabViewTests(TestCase):
     def assert_sent_to_login(self, url_name):
         url = reverse(url_name)

@@ -1,7 +1,7 @@
 """Creating a talent pool inline takes the permission the Talent Pools page takes."""
 
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.test import Client, TestCase, tag
 
 from horilla.testkit import make_company, make_employee, make_user
 from horilla_views.generic.cbv.views import register_dynamic_url
@@ -12,6 +12,7 @@ from recruitment.cbv.candidates import TalentPoolDynamicCreateFormView
 ROUTE = "dynamic-path-skill_zone_ids-talent-pool-authz-test"
 
 
+@tag("htmx-security")
 class TalentPoolInlineCreateAuthorizationTests(TestCase):
     @classmethod
     def setUpTestData(cls):

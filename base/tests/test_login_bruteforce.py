@@ -9,7 +9,7 @@ but inactive user and "Invalid username or password." otherwise, which
 confirmed valid usernames to an unauthenticated caller.
 """
 
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 from django.urls import reverse
 
 from base.models import Company
@@ -26,6 +26,7 @@ def _reset_axes():
     AxesProxyHandler.reset_logs(age_days=None)
 
 
+@tag("htmx-port")
 @override_settings(AXES_FAILURE_LIMIT=AXES_LIMIT, AXES_RESET_ON_SUCCESS=True)
 class LoginLockoutTests(TestCase):
     def setUp(self):
@@ -78,6 +79,7 @@ class LoginLockoutTests(TestCase):
         self.assertIn("_auth_user_id", self.client.session)
 
 
+@tag("htmx-port")
 class LoginDoesNotLeakAccountExistenceTests(TestCase):
     def setUp(self):
         _reset_axes()
